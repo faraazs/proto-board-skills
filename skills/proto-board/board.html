@@ -1,0 +1,980 @@
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="A design board where each round of interface variants renders side by side on phone and desktop frames, in light and dark. You pick a variant, leave notes, select parts to branch, and send your updates to Claude with one button. Also called a prototype board or design review board.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: a wide column of design threads grouped by level (tokens, elements, components, screens, flows).
+   Each thread shows its current round's variants in sandboxed frames, then a folded history. */
+:root {
+  --bg: #eef1f6; --tone-a: #ffffff; --tone-b: #f4f6fa; --fg: #172030; --muted: #5a6577;
+  --accent: #2a49c4; --accent-soft: #e2e8fb; --rec: #8a4b00; --rec-soft: #fbefd9; --ok: #1d7448; --ok-soft: #e1f2e8;
+  --field: #f3f6fc; --field-filled: #ffffff; --line: #c9d1dd; --line-strong: #8f9cb0; --frame: #d9dfe8;
+  --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --h: 40px; --r: 10px; --ease: cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131a; --tone-a: #161d27; --tone-b: #1c2431; --fg: #e5eaf2; --muted: #95a1b3;
+    --accent: #93a8ff; --accent-soft: #1f2947; --rec: #f1b763; --rec-soft: #2f2617; --ok: #63cf96; --ok-soft: #173326;
+    --field: #121924; --field-filled: #1d2635; --line: #2e394a; --line-strong: #56637a; --frame: #2a3442;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131a; --tone-a: #161d27; --tone-b: #1c2431; --fg: #e5eaf2; --muted: #95a1b3;
+  --accent: #93a8ff; --accent-soft: #1f2947; --rec: #f1b763; --rec-soft: #2f2617; --ok: #63cf96; --ok-soft: #173326;
+  --field: #121924; --field-filled: #1d2635; --line: #2e394a; --line-strong: #56637a; --frame: #2a3442;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 136px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font: 700 clamp(26px, 5vw, 34px)/1.1 var(--font-display); margin: 0; text-wrap: balance; }
+.intro { color: var(--muted); margin: 0; max-width: 70ch; }
+.top { display: grid; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--tone-a);
+  font: 500 12px/1 var(--font-mono); color: var(--muted); white-space: nowrap; }
+.chip b { color: var(--fg); font-weight: 500; }
+.chip.wait { background: var(--rec-soft); color: var(--rec); }
+.chip.done { background: var(--ok-soft); color: var(--ok); }
+.seg { display: inline-flex; background: var(--tone-a); border-radius: 999px; padding: 4px; gap: 2px; max-width: 100%; overflow-x: auto; }
+.seg button { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 500 13px var(--font-body); cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--accent); color: var(--tone-a); }
+.seg .n { font-family: var(--font-mono); font-size: 12px; opacity: .8; margin-left: 4px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.controls .lbl { font: 500 12px var(--font-mono); color: var(--muted); }
+.notice { background: var(--rec-soft); border-radius: var(--r); padding: 12px 14px; margin: 0; }
+.level-h { font: 600 13px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 0 -6px; }
+#levels { display: grid; gap: 16px; }
+.item { background: var(--tone-a); border-radius: 14px; padding: 18px clamp(14px, 3vw, 22px); display: grid; gap: 14px; min-width: 0; }
+.i-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.i-title { font: 600 20px/1.25 var(--font-display); margin: 0; flex: 1 1 240px; min-width: 0; }
+.i-link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.i-uses { color: var(--muted); font-size: 13px; margin: 0; }
+.i-tree { display: grid; gap: 8px; }
+.i-tree:empty { display: none; }
+.tree { display: grid; gap: 4px; font-size: 13px; }
+.tree-l { font-size: 12px; color: var(--muted); }
+.tree ul { list-style: none; margin: 0; padding: 0 0 0 18px; display: grid; gap: 4px; }
+.tree > ul { padding-left: 0; }
+.tree li { display: grid; gap: 4px; justify-items: start; }
+.tree .badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--tone-a); color: var(--fg); text-decoration: none; font-weight: 500; }
+.tree a.badge:hover { background: var(--accent-soft, var(--tone-b)); }
+.tree .badge.repeat { color: var(--muted); font-weight: 400; }
+.decision { background: var(--accent-soft); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 2px; }
+.decision.none { background: var(--tone-b); }
+.decision p { margin: 0; }
+.tag { font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.decision.none .tag { color: var(--muted); }
+.round { display: grid; gap: 12px; }
+.r-brief { margin: 0; color: var(--fg); }
+.r-brief b { font-family: var(--font-mono); font-weight: 500; color: var(--accent); margin-right: 6px; }
+.variants { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(var(--vmin, 260px), 1fr)); }
+.variants.focus { grid-template-columns: 1fr; }
+.v { background: var(--tone-b); border-radius: 12px; padding: 12px; display: grid; gap: 10px; min-width: 0; align-content: start; border: 2px solid transparent; transition: border-color .2s var(--ease); }
+.v.picked { border-color: var(--accent); }
+.v-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.v-label { font: 600 16px var(--font-display); }
+.v-rec { font: 600 10.5px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--rec); }
+.v-why { margin: 0; color: var(--muted); font-size: 13.5px; }
+.frames { display: grid; gap: 10px; }
+.frame-box { background: var(--frame); border-radius: 14px; padding: 8px; overflow: hidden; min-width: 0; }
+.frame-box .cap { font: 500 11px var(--font-mono); color: var(--muted); margin: 0 0 6px 4px; }
+.frame-clip { position: relative; overflow: hidden; border-radius: 10px; width: 100%; }
+.frame-clip iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: transparent; }
+.v-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { height: var(--h); padding: 0 14px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--tone-a); color: var(--fg);
+  font: 500 14px var(--font-body); cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: var(--tone-a); }
+.btn:disabled { opacity: .5; cursor: default; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.focus-nav { display: flex; gap: 8px; align-items: center; }
+.focus-nav .pos { font: 500 13px var(--font-mono); color: var(--muted); }
+.field { position: relative; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--field); min-width: 0; }
+.field legend { margin-left: 10px; padding: 0 6px; font: 500 12px var(--font-mono); color: var(--muted); }
+.field textarea { display: block; width: 100%; border: 0; background: transparent; color: var(--fg); font: 16px/1.5 var(--font-body); padding: 2px 34px 10px 12px; resize: vertical; min-height: 44px; }
+.field textarea:focus-visible { outline: none; }
+.field:focus-within { border-color: var(--accent); }
+.field.filled { background: var(--field-filled); }
+.field .check { position: absolute; right: 12px; top: 10px; color: var(--ok); opacity: 0; }
+.field.filled .check { opacity: 1; }
+.r-foot { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.r-foot .status { grid-column: 1 / -1; color: var(--muted); font-size: 13px; min-height: 1.2em; }
+details.hist summary, details.sys summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; min-height: 34px; color: var(--muted); font: 500 13px var(--font-mono); }
+details.hist summary::-webkit-details-marker, details.sys summary::-webkit-details-marker { display: none; }
+details.hist summary::before, details.sys summary::before { content: ""; width: 16px; height: 16px; flex: none; background: currentColor; -webkit-mask: var(--ic-fold) center / 16px no-repeat; mask: var(--ic-fold) center / 16px no-repeat; transform: rotate(-90deg); transition: transform .2s var(--ease); }
+details.hist[open] summary::before, details.sys[open] summary::before { transform: none; }
+@media (prefers-reduced-motion: reduce) { details.hist summary::before, details.sys summary::before { transition: none; } }
+.ic { display: inline-block; vertical-align: middle; flex: none; }
+.field .check .ic { display: block; }
+.h-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.h-r { background: var(--tone-b); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 10px; align-items: start; }
+.h-r p { margin: 0; }
+.h-r .meta { color: var(--muted); font: 500 12px var(--font-mono); }
+.h-note { background: var(--accent-soft); border-radius: var(--r); padding: 10px 12px; }
+.h-note.you { background: var(--rec-soft); }
+.h-note .who { font: 600 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.h-note.you .who { color: var(--rec); }
+.empty { background: var(--tone-a); border-radius: 14px; padding: 28px; color: var(--muted); }
+.empty h2 { font: 600 18px var(--font-display); color: var(--fg); margin: 0 0 6px; }
+.empty p { margin: 0; max-width: 60ch; }
+@media (max-width: 560px) { .r-foot { grid-template-columns: 1fr; } }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--tone-a); }
+@media (pointer: coarse) { .frame-clip.big iframe { pointer-events: none; } }
+#full { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; grid-template-rows: auto 1fr; }
+#full[hidden] { display: none; }
+#full .stage { position: relative; overflow: hidden; }
+#full iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; }
+#full .bar { display: flex; gap: 8px; align-items: center; background: var(--tone-a);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+#full .bar .lbl { font: 600 15px var(--font-display); margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Select a part: pick one piece of a variant and branch it into its own thread */
+.frame-box.selecting { box-shadow: 0 0 0 2px var(--accent); }
+.frame-box.selecting .frame-clip iframe { pointer-events: auto !important; }
+.sel-hint { margin: 0; color: var(--muted); font-size: 13.5px; }
+.part-panel { background: var(--tone-a); border-radius: var(--r); padding: 12px; display: grid; gap: 10px; }
+.part-panel .p-name { margin: 0; font-weight: 600; }
+.part-panel .p-name span { color: var(--muted); font-weight: 400; }
+.part-panel .p-trail { margin: -6px 0 0; color: var(--muted); font: 500 12px var(--font-mono); overflow-wrap: anywhere; }
+.part-panel .p-step { display: flex; gap: 8px; flex-wrap: wrap; }
+.sel-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sel-row .sel-hint { flex: 1 1 240px; }
+.part-panel .p-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.part-pop { position: absolute; z-index: 40; max-width: calc(100vw - 16px); }
+.part-pop .part-panel { box-shadow: 0 10px 30px rgb(0 0 0 / .18), 0 0 0 1px var(--line); }
+.parts { display: flex; gap: 6px; flex-wrap: wrap; }
+.parts .chip { cursor: default; white-space: normal; height: auto; min-height: 28px; padding-block: 6px; line-height: 1.3; max-width: 100%; text-align: left; }
+.parts button.chip { border: 0; cursor: pointer; color: var(--accent); }
+/* Phones: no text inflation, no double-tap zoom on controls (pinch still works), and a tap on a big frame opens it full size */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button, summary, label { touch-action: manipulation; }
+.frame-open { display: none; }
+@media (pointer: coarse) {
+  .frame-clip.big .frame-open { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: zoom-in; touch-action: manipulation; }
+  .frame-box.selecting .frame-open { display: none; }
+}
+#full .stage.actual { overflow: auto; overscroll-behavior: contain; }
+#full .bar { flex-wrap: wrap; }
+@media (max-width: 560px) { #full .bar .lbl { flex: 1 1 100%; } }
+/* History: every past round with all its variants; a tap opens that round full screen */
+.h-r .h-pn { color: var(--muted); }
+.h-vars { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(var(--hmin, 150px), 1fr)); }
+.h-v { display: grid; gap: 6px; padding: 6px; border: 2px solid transparent; border-radius: 12px; background: var(--tone-a); color: var(--fg);
+  font: 600 13px var(--font-display); text-align: left; cursor: pointer; min-width: 0; }
+.h-v.picked { border-color: var(--accent); }
+.h-v .frame-box { padding: 4px; pointer-events: none; }
+.h-v .frame-clip { max-height: 280px; }
+/* Compare systems: each variant's colour, type, spacing, corners and assets, side by side */
+details.sys { min-width: 0; }
+.sys-scroll { overflow-x: auto; margin-top: 8px; border-radius: var(--r); }
+.sys-grid { display: grid; grid-template-columns: 84px repeat(var(--n), minmax(200px, 1fr)); min-width: min-content; }
+.sys-grid > div { background: var(--tone-b); padding: 10px 12px; min-width: 0; }
+.sys-grid > .alt { background: var(--tone-a); }
+.sys-grid .g { font: 500 12px var(--font-mono); color: var(--muted); }
+.sys-grid .hd { font: 600 15px var(--font-display); }
+.sys-grid .from { display: block; font: 500 11px var(--font-mono); color: var(--muted); }
+.sw-c { display: flex; align-items: center; gap: 8px; font: 500 11px var(--font-mono); color: var(--muted); margin-bottom: 4px; }
+.sw-c i { flex: none; width: 20px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line); }
+.sw-c b { color: var(--fg); font-weight: 500; }
+.ty-s { margin: 0 0 8px; overflow-wrap: anywhere; color: var(--fg); }
+.ty-s span { display: block; font: 500 11px/1.3 var(--font-mono); color: var(--muted); letter-spacing: 0; }
+.sp-b { display: flex; align-items: center; gap: 8px; font: 500 11px var(--font-mono); color: var(--muted); margin-bottom: 4px; }
+.sp-b i { height: 8px; background: var(--accent); border-radius: 2px; }
+.rd-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.rd-s { display: grid; gap: 4px; justify-items: start; font: 500 11px var(--font-mono); color: var(--muted); }
+.rd-s i { width: 36px; height: 36px; background: var(--tone-a); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.as-s { margin: 0 0 8px; font-size: 13.5px; }
+.as-s b { display: block; font: 500 11px var(--font-mono); color: var(--muted); }
+.as-s i { display: block; height: 28px; border-radius: 6px; margin: 4px 0; }
+/* Send to Claude: a floating dock that batches the unsent picks, notes and part requests into one `sends` doc */
+#dock { position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(380px, calc(100vw - 32px)); display: grid; justify-items: end; gap: 8px; pointer-events: none; }
+#dock[hidden] { display: none; }
+#dock > * { pointer-events: auto; }
+.fab { height: 48px; min-width: 13.5em; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / .18); transition: transform .15s var(--ease), opacity .2s var(--ease); }
+.fab:active { transform: scale(.97); }
+.fab[hidden] { display: none; }
+.fab .n { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--tone-a); color: var(--accent); font: 600 12px var(--font-mono); }
+.fab.enter, .send-sheet.enter, .dock-msg.enter { opacity: 0; transform: scale(.95); }
+.dock-msg { margin: 0; max-width: 100%; background: var(--tone-a); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; font-size: 13.5px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .12); transform-origin: bottom right; transition: transform .2s var(--ease), opacity .2s var(--ease); cursor: pointer; }
+.send-sheet { width: 100%; max-height: min(64vh, 560px); overflow: auto; overscroll-behavior: contain; background: var(--tone-a); border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px; display: grid; gap: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); transform-origin: bottom right; transition: transform .2s var(--ease), opacity .2s var(--ease); }
+.send-sheet[hidden] { display: none; }
+.send-sheet h2 { margin: 0; font: 600 17px var(--font-display); }
+.send-sheet .sub { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
+.send-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.send-list li { background: var(--tone-b); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+.send-list li:nth-child(even) { background: var(--bg); }
+.send-list b { display: block; font-weight: 600; }
+.send-list span { color: var(--muted); }
+.send-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.send-acts .primary { min-width: 11em; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1 id="title">Proto board</h1>
+    <p class="intro" id="intro" hidden></p>
+    <div class="row">
+      <span class="chip wait">Waiting on you: <b id="waitN">0</b></span>
+      <span class="chip done">Decided: <b id="doneN">0</b></span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Which items to show">
+        <button role="tab" data-filter="open" aria-selected="true" type="button">Waiting on you<span class="n" id="cnt-open">0</span></button>
+        <button role="tab" data-filter="decided" aria-selected="false" type="button">Decided<span class="n" id="cnt-decided">0</span></button>
+        <button role="tab" data-filter="all" aria-selected="false" type="button">All<span class="n" id="cnt-all">0</span></button>
+      </div>
+      <span class="lbl">View</span>
+      <div class="seg" aria-label="View"><button type="button" data-view="grid" aria-pressed="true">Side by side</button><button type="button" data-view="focus" aria-pressed="false">One at a time</button></div>
+      <span class="lbl">Frame</span>
+      <div class="seg" aria-label="Frame"><button type="button" data-frame="phone" aria-pressed="true">Phone</button><button type="button" data-frame="desktop" aria-pressed="false">Desktop</button><button type="button" data-frame="both" aria-pressed="false">Both</button></div>
+      <span class="lbl">Theme</span>
+      <div class="seg" aria-label="Preview theme"><button type="button" data-ptheme="light" aria-pressed="true">Light</button><button type="button" data-ptheme="dark" aria-pressed="false">Dark</button></div>
+    </div>
+    <p class="notice" id="notice" hidden></p>
+  </header>
+  <main id="levels">
+    <div class="empty" id="empty"><h2>No designs yet</h2><p>Claude adds design threads here, from tokens up to screens. Each round shows variants side by side; pick one, leave a note, or ask for a mix.</p></div>
+  </main>
+</div>
+<div id="full" hidden role="dialog" aria-modal="true" aria-label="Variant preview">
+  <div class="bar"><span class="lbl"></span><div class="seg" data-roundseg aria-label="Round" hidden></div><div class="seg" data-zoomseg aria-label="Size" hidden><button type="button" data-zoom="fit" aria-pressed="true">Fit</button><button type="button" data-zoom="actual" aria-pressed="false">Actual size</button></div><button class="btn" type="button" data-full="prev" aria-label="Previous variant"></button><button class="btn" type="button" data-full="next" aria-label="Next variant"></button><button class="btn" type="button" data-full="close">Close</button><button class="btn primary" type="button" data-full="pick"></button></div>
+  <div class="stage"></div>
+</div>
+<div id="dock" hidden>
+  <form class="send-sheet" id="sendSheet" hidden aria-labelledby="sendH">
+    <h2 id="sendH">Send to Claude</h2>
+    <p class="sub" id="sendSub"></p>
+    <ul class="send-list" id="sendList"></ul>
+    <fieldset class="field"><legend>Anything else for Claude</legend><textarea rows="2" id="sendNote" placeholder="Optional, e.g. Do the icons first"></textarea><span class="check" aria-hidden="true">${icon("check")}</span></fieldset>
+    <div class="send-acts"><button class="btn primary" type="submit" id="sendGo"></button><button class="btn" type="button" id="sendCancel">Not now</button></div>
+  </form>
+  <p class="dock-msg" id="dockMsg" hidden role="status" title="Tap to hide"></p>
+  <button class="btn primary fab" type="button" id="fab" aria-haspopup="dialog" aria-expanded="false" hidden>Send to Claude <span class="n" id="fabN">0</span></button>
+</div>
+
+<script>
+(() => {
+  const LEVELS = [["sheet", "Brand sheets"], ["tokens", "Tokens"], ["element", "Elements"], ["component", "Components"], ["screen", "Screens"], ["flow", "Flows"]];
+  const FR = { phone: { w: 390, h: 844, cap: "Phone · 390" }, desktop: { w: 1280, h: 800, cap: "Desktop · 1280" }, sheet: { w: 1600, h: 1200, cap: "Sheet · 1600" } };
+  const S = { meta: {}, items: new Map(), rounds: new Map(), vars: new Map(), picks: new Map(), notes: new Map(), parts: new Map(), sends: new Map(), sendOpen: false, msgHidden: null,
+    filter: "open", view: "grid", frame: "phone", ptheme: "light", focusIdx: new Map(), readOnly: false, sysOpen: new Set(),
+    select: null, selPick: null, selPaused: false };                      // select: variant id in "Select a part" mode; selPick: the part chosen in it
+  const heights = new Map();                          // last measured height of small frames, kept for select mode (no same-origin access)
+  const els = new Map(); let db = null;
+  const $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem("proto-" + k); localStorage.setItem("proto-" + k, v); } catch (e) { return null; } };
+
+  // ---------- model ----------
+  const roundsOf = (itemId) => [...S.rounds.values()].filter((r) => r.item === itemId).sort((a, b) => a.n - b.n);
+  const varsOf = (itemId, n) => [...S.vars.values()].filter((v) => v.item === itemId && v.round === n).sort((a, b) => String(a.label).localeCompare(String(b.label)));
+  const pickOf = (itemId, n) => S.picks.get(itemId + "-r" + n) || null;
+  function resolveVariant(v, depth = 0) {             // follows `base` patches: html replaces, css appends
+    if (!v || !v.base || depth > 6) return { html: v ? v.html || "" : "", css: v ? v.css || "" : "", js: v ? v.js || "" : "", motion: !!(v && v.motion), height: v && v.height, system: v && v.system };
+    const b = resolveVariant(S.vars.get(v.base), depth + 1);
+    return { html: v.html || b.html, css: b.css + "\n" + (v.css || ""), js: v.js || b.js, motion: v.motion ?? b.motion, height: v.height || b.height, system: v.system || b.system };
+  }
+  function currentVariant(itemId) {                   // latest picked variant, else latest round's recommended, else first
+    const rs = roundsOf(itemId);
+    for (let i = rs.length - 1; i >= 0; i--) { const p = pickOf(itemId, rs[i].n); if (p && S.vars.get(p.variant)) return S.vars.get(p.variant); }
+    const last = rs[rs.length - 1]; if (!last) return null;
+    const vs = varsOf(itemId, last.n); return vs.find((v) => v.recommended) || vs[0] || null;
+  }
+  function tokensCSS() {
+    const t = [...S.items.values()].find((i) => i.level === "tokens");
+    const v = t && currentVariant(t.id); return v ? resolveVariant(v).css : "";
+  }
+  function compose(html, depth = 0) {                 // <x-use item="c-id"></x-use> pulls in that item's current pick
+    let css = "";
+    const out = String(html || "").replace(/<x-use\s+item="([^"]+)"\s*><\/x-use>/g, (m, id) => {
+      const v = currentVariant(id); if (!v || depth > 4) return `<div style="padding:8px;border:1px dashed #999;font:12px monospace">${esc(id)}</div>`;
+      const r = resolveVariant(v); const inner = compose(r.html, depth + 1); css += "\n" + r.css + inner.css; return inner.html;
+    });
+    return { html: out, css };
+  }
+  // Runs inside a frame in "Select a part" mode (sandbox allow-scripts, no same-origin): outlines parts on hover
+  // and posts the clicked one to the board. Parts nest: a click picks the nearest named part (data-part), or else the
+  // nearest block at least 60×24; a click inside the selected part goes one level smaller; Alt/Option-click picks the
+  // smallest piece under the pointer. The board's Larger/Smaller buttons step through the same chain, and "Use the page"
+  // pauses picking so a zoom or tab inside the variant can be used first.
+  function partPicker() {
+    const ACC = "#2a49c4", SVG = "http://www.w3.org/2000/svg"; let hot = null, sel = null, chain = [], idx = -1, paused = false;
+    const st = document.createElement("style");
+    st.textContent = `[data-part]{outline:1px solid ${ACC}55;outline-offset:-1px}.pb-hot{outline:2px dashed ${ACC}!important;outline-offset:2px!important;cursor:pointer!important}.pb-sel{outline:2px solid ${ACC}!important;outline-offset:2px!important}html.pb-off [data-part]{outline:0}`;
+    document.head.appendChild(st);
+    const tag = document.createElement("div");
+    tag.style.cssText = `position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;background:${ACC};color:#fff;font:600 12px/1 system-ui,sans-serif;padding:6px 8px;border-radius:6px;opacity:0;white-space:nowrap`;
+    document.body.appendChild(tag);
+    const box = (n) => n.getBoundingClientRect();
+    const same = (a, b) => { const r = box(a), q = box(b); return Math.abs(r.left - q.left) < 1.5 && Math.abs(r.top - q.top) < 1.5 && Math.abs(r.width - q.width) < 1.5 && Math.abs(r.height - q.height) < 1.5; };
+    const textOf = (n) => ((n.innerText ?? n.textContent) || "").replace(/\s+/g, " ").trim();   // a wrapper around the same words is the same part
+    const ownText = (n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+    const meaningful = (n) => {                       // a piece worth selecting on its own
+      if (n.hasAttribute("data-part")) return true;
+      const r = box(n); if (r.width < 6 || r.height < 6) return false;
+      if (n.namespaceURI === SVG) return n.localName === "svg" || n.localName === "text" || (n.localName === "g" && (n.hasAttribute("class") || n.hasAttribute("aria-label")));
+      if (n.matches("a,button,label,input,select,textarea,img,picture,video,canvas,figure,table,tr,td,th,li,dt,dd,h1,h2,h3,h4,h5,h6,p,[role],[aria-label],[data-part-label],[id]")) return true;
+      return ownText(n) || !!n.getAttribute("class");
+    };
+    const chainFor = (el) => {                        // outermost first; a wrapper the same size as its child counts once (a named one wins)
+      const all = []; for (let n = el; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) if (meaningful(n)) all.unshift(n);
+      const out = []; for (const n of all) { const prev = out[out.length - 1];
+        if (prev && (same(prev, n) || (!n.hasAttribute("data-part") && textOf(n) && textOf(n) === textOf(prev)))) { if (n.hasAttribute("data-part") && !prev.hasAttribute("data-part")) out[out.length - 1] = n; continue; }
+        out.push(n); }
+      return out;
+    };
+    const firstPick = (c) => {                        // nearest named part, else the nearest block at least 60×24
+      for (let i = c.length - 1; i >= 0; i--) if (c[i].hasAttribute("data-part")) return i;
+      for (let i = c.length - 1; i >= 0; i--) { const r = box(c[i]); if (r.width >= 60 && r.height >= 24) return i; }
+      return c.length - 1;
+    };
+    const choose = (el, alt) => {                     // which element a click on el would select, and the chain it sits in
+      if (!el || el.nodeType !== 1) return null; const c = chainFor(el); if (!c.length) return null;
+      let i;
+      if (alt) i = c.length - 1;
+      else if (sel && c.includes(sel)) i = Math.min(c.indexOf(sel) + 1, c.length - 1);
+      else if (sel && idx > 0 && c[idx - 1] === chain[idx - 1]) i = Math.min(idx, c.length - 1);   // a neighbour of the selected part: same level
+      else i = firstPick(c);
+      return { c, i };
+    };
+    const labelOf = (n) => n.getAttribute("data-part-label") || n.getAttribute("data-part") || n.getAttribute("aria-label") ||
+      ((t) => t ? "“" + (t.length > 32 ? t.slice(0, 31) + "…" : t) + "”" : n.localName)(((n.innerText ?? n.textContent) || "").replace(/\s+/g, " ").trim());
+    const pathOf = (n) => { const out = [];
+      for (; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) {
+        let s = n.localName; if (n.id) { out.unshift(s + "#" + n.id); break; }
+        const p = n.parentElement; const same = p ? [...p.children].filter((c) => c.localName === n.localName) : [];
+        if (same.length > 1) s += ":nth-of-type(" + (same.indexOf(n) + 1) + ")"; out.unshift(s);
+      } return out.join(" > "); };
+    const place = (n) => { const r = box(n); tag.textContent = labelOf(n);
+      tag.style.transform = `translate(${Math.max(4, Math.min(r.left, innerWidth - 160))}px,${Math.max(4, r.top - 28)}px)`; tag.style.opacity = 1; };
+    const show = (n) => { if (hot === n) return; if (hot) hot.classList.remove("pb-hot"); hot = n;
+      if (!n) { if (sel) place(sel); else tag.style.opacity = 0; return; } if (n !== sel) n.classList.add("pb-hot"); place(n); };
+    const post = () => {
+      if (sel) sel.classList.remove("pb-sel"); sel = chain[idx]; if (!sel) return; sel.classList.add("pb-sel"); sel.classList.remove("pb-hot"); place(sel);
+      const named = chain.slice(0, idx + 1).filter((n, k) => k === idx || n.hasAttribute("data-part"));
+      parent.postMessage({ pb: "part", part: sel.getAttribute("data-part") || "", label: labelOf(sel), path: pathOf(sel),
+        text: ((sel.innerText ?? sel.textContent) || "").replace(/\s+/g, " ").trim().slice(0, 140),
+        trail: named.slice(-4).map(labelOf), parts: named.flatMap((n) => [n.getAttribute("data-part"), n.getAttribute("data-part-base")]).filter(Boolean).reverse(), canOut: idx > 0, canIn: idx < chain.length - 1, rect: rectOf(sel) }, "*");
+    };
+    const rectOf = (n) => { const r = box(n); return { x: r.left, y: r.top, w: r.width, h: r.height }; };   // where the note overlay goes
+    addEventListener("scroll", () => { if (sel) parent.postMessage({ pb: "rect", rect: rectOf(sel) }, "*"); }, { passive: true });
+    document.addEventListener("mouseover", (e) => { if (paused) return; const p = choose(e.target, e.altKey); show(p && p.c[p.i]); }, true);
+    const stop = (e) => { if (paused) return; e.preventDefault(); e.stopPropagation(); };
+    document.addEventListener("submit", stop, true);
+    document.addEventListener("click", (e) => { if (paused) return; stop(e); const p = choose(e.target, e.altKey); if (!p) return;
+      chain = p.c; idx = p.i; show(null); post(); }, true);
+    window.addEventListener("message", (e) => {       // from the board: step to a larger or smaller part, or pause picking
+      if (e.source !== parent || !e.data) return; const d = e.data;
+      if (d.pb === "step" && sel) { idx = Math.max(0, Math.min(chain.length - 1, idx + (d.dir > 0 ? 1 : -1))); post(); }
+      if (d.pb === "pause") { paused = !!d.on; document.documentElement.classList.toggle("pb-off", paused); show(null);
+        if (paused) { tag.style.opacity = 0; if (sel) sel.classList.remove("pb-sel"); } else if (sel) { sel.classList.add("pb-sel"); place(sel); } }
+    });
+  }
+  // A frame that runs scripts has an opaque origin (sandbox allow-scripts without allow-same-origin), so its own request
+  // for one of this artifact's /_blob/ assets is cross-origin and is refused. The board fetches each asset itself, once,
+  // and hands scripted frames a data: URL in its place. Static frames keep same-origin and load the asset directly.
+  const ASSET = /(?:https:\/\/[a-z0-9.-]+)?\/_blob\/[A-Za-z0-9_-]+/g, assetCache = new Map();
+  const assetData = (u) => { if (!assetCache.has(u)) assetCache.set(u, fetch(u, { credentials: "same-origin" }).then((res) => res.ok ? res.blob() : null)
+      .then((b) => b && b.size <= 12e6 ? new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(b); }) : null)
+      .catch(() => null).then((d) => { assetCache.set(u, d || u); return d || u; }));
+    return assetCache.get(u); };
+  function setDoc(ifr, doc, scripted) {                // scripted frames get assets inlined; until they arrive the frame stays empty in its reserved box
+    const urls = scripted ? [...new Set((doc.match(ASSET) || []).filter((u) => !u.startsWith("http") || new URL(u).origin === location.origin))] : [];
+    const fill = () => doc.replace(ASSET, (u) => { const d = assetCache.get(u); return typeof d === "string" ? d : u; });
+    if (!urls.length || urls.every((u) => typeof assetCache.get(u) === "string")) { ifr.srcdoc = fill(); return; }
+    const want = doc; ifr.dataset.doc = want;
+    Promise.all(urls.map(assetData)).then(() => { if (ifr.dataset.doc === want) ifr.srcdoc = fill(); });
+  }
+  // form-action 'none': a form in a motion variant gets its submit events, and the browser refuses to send it anywhere
+  function srcdoc(v, selecting) {
+    const r = resolveVariant(v); const c = compose(r.html);
+    const fonts = (S.meta.fonts || []).map((u) => `<link rel="stylesheet" href="${esc(u)}">`).join("");
+    const js = r.motion && r.js ? `<script>${String(r.js).replace(/<\/script/gi, "<\\/script")}<\/script>` : "";
+    const pick = selecting ? `<script>(${partPicker.toString()})();<\/script>` : "";
+    return `<!doctype html><html data-theme="${S.ptheme}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="form-action 'none'">${fonts}<style>*{box-sizing:border-box}html,body{margin:0}${tokensCSS()}\n${c.css}\n${r.css}</style></head><body>${c.html}${js}${pick}</body></html>`;
+  }
+
+  // ---------- frames ----------
+  function frameEl(v, kind, level, selectable, opts = {}) {
+    const f = FR[kind]; const box = document.createElement("div"); box.className = "frame-box";
+    const thumb = !!opts.thumb;                       // history thumbnails: every level scaled to fit, no caption
+    const small = !thumb && (level === "element" || level === "component" || level === "tokens");
+    const selecting = !!selectable && S.select === v.id;   // select mode swaps in a scripted frame that carries the part picker
+    box.classList.toggle("selecting", selecting);
+    box.innerHTML = `${small || thumb ? "" : `<p class="cap">${f.cap}</p>`}<div class="frame-clip"><iframe sandbox="${selecting || resolveVariant(v).motion ? "allow-scripts allow-forms" : "allow-same-origin"}"${small ? ' scrolling="no"' : ""} loading="lazy" title="${esc(v.label)} preview"></iframe></div>`;
+    const clip = box.querySelector(".frame-clip"); const ifr = box.querySelector("iframe"); if (!small && !thumb) clip.classList.add("big");
+    if (!small && !thumb && !selecting) {             // touch screens: a big frame takes no taps (so the page scrolls), and a tap opens it full screen at actual size, centred where you tapped
+      const open = document.createElement("button"); open.type = "button"; open.className = "frame-open"; open.setAttribute("aria-label", `Open ${v.label} full size`);
+      open.onclick = (e) => { const r = clip.getBoundingClientRect(); openFull(S.items.get(v.item), v.round, v.id, { zoom: "actual", fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height }); };
+      clip.appendChild(open);
+    }
+    ifr.dataset.v = v.id;
+    if (!small) { ifr.width = f.w; ifr.style.width = f.w + "px"; } else { ifr.style.width = "100%"; }
+    const fit = () => {                               // small levels render at real size; screens scale down to fit
+      if (small) {
+        const rv = resolveVariant(v); let h = heights.get(v.id) || rv.height || 120;
+        if (!rv.motion && !selecting) { try { const d = ifr.contentDocument; h = Math.max(48, Math.ceil(d.body.getBoundingClientRect().height)); heights.set(v.id, h); } catch (e) {} }
+        ifr.style.height = h + "px"; clip.style.height = h + "px"; return;
+      }
+      const scale = Math.min(1, clip.clientWidth / f.w) || 1;
+      let fh = f.h;                                   // a brand sheet is as tall as its content
+      if (kind === "sheet") { try { fh = Math.max(f.h, Math.ceil(ifr.contentDocument.documentElement.scrollHeight)); } catch (e) {} if (!fh || fh === f.h) fh = resolveVariant(v).height || f.h; }
+      ifr.style.height = fh + "px"; ifr.style.transform = `scale(${scale})`; clip.style.height = Math.ceil(fh * scale) + "px";
+    };
+    ifr.addEventListener("load", fit);
+    if (selecting) ifr.addEventListener("load", () => { if (S.selPaused) ifr.contentWindow.postMessage({ pb: "pause", on: true }, "*"); });
+    setDoc(ifr, srcdoc(v, selecting), selecting || !!resolveVariant(v).motion);
+    new ResizeObserver(fit).observe(clip);
+    return box;
+  }
+
+  // ---------- writes ----------
+  async function pick(item, n, variantId) {
+    if (S.readOnly || !db) return;
+    const id = item.id + "-r" + n; const cur = S.picks.get(id) || {};
+    const next = { item: item.id, round: n, variant: cur.variant === variantId ? null : variantId, note: cur.note || "", at: new Date().toISOString() };
+    S.picks.set(id, next); render();
+    try { await db.doc("picks/" + id).set(next); } catch (e) { status(item.id, "Not saved. Try again."); }
+  }
+  const noteTimers = new Map(); const noteDirty = new Set();   // noteDirty: notes typed but not yet written, flushed before a send
+  const noteSaving = new Map();                                   // id -> the note being written; until it lands, a snapshot may still carry the older one
+  const localNote = (id) => noteDirty.has(id) || noteSaving.has(id);
+  async function saveNote(id) {
+    noteDirty.delete(id); const { id: _d, ...body } = S.picks.get(id) || {}; const doc = { ...body, at: new Date().toISOString() };
+    S.picks.set(id, doc); noteSaving.set(id, doc.note);
+    try { await db.doc("picks/" + id).set(doc); status(doc.item, "Saved."); }
+    finally { if (noteSaving.get(id) === doc.note) noteSaving.delete(id); }
+  }
+  function noteDraft(item, n, text) {
+    const id = item.id + "-r" + n; const cur = S.picks.get(id) || { item: item.id, round: n, variant: null };
+    S.picks.set(id, { ...cur, note: text }); noteDirty.add(id);
+    clearTimeout(noteTimers.get(id)); status(item.id, "Saving…"); renderDock();
+    noteTimers.set(id, setTimeout(async () => {
+      try { await saveNote(id); }
+      catch (e) { noteDirty.add(id); status(item.id, "Not saved. Try again."); }
+    }, 700));
+  }
+  // ---------- parts: branch one piece of a variant into its own thread ----------
+  const slugify = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "part";
+  async function sendPart(item, n, v, note) {
+    const p = S.selPick; if (!p || S.readOnly || !db) return;
+    const id = `${v.id}-${slugify(p.part || p.label)}-${Date.now().toString(36)}`;
+    const doc = { item: item.id, round: n, variant: v.id, part: p.part, label: p.label, path: p.path, text: p.text, note: note.trim(), status: "open", at: new Date().toISOString() };
+    S.parts.set(id, { id, ...doc }); S.selPick = null; S.select = null; render(true);
+    try { await db.doc("parts/" + id).set(doc); status(item.id, `Saved. Send it to Claude with the button at the bottom, with anything else you've picked.`); }
+    catch (e) { S.parts.delete(id); render(true); status(item.id, "Not sent. Try again."); }
+  }
+  function partsArea(item, n, v) {                    // hint, the chosen-part panel and this variant's part requests, in one slot under the card
+    const box = document.createElement("div"); box.className = "v-parts"; box.dataset.v = v.id; box.style.display = "grid"; box.style.gap = "8px";
+    const sel = S.selPick && S.selPick.variant === v.id ? S.selPick : null;
+    if (S.select === v.id) {                          // hint, plus a switch that lets the variant's own zooms and tabs work before picking
+      const row = document.createElement("div"); row.className = "sel-row";
+      row.innerHTML = `<p class="sel-hint">${S.selPaused ? "Use the preview as normal, for example zoom into a month, then go back to selecting." : sel ? "Click inside the selected part to go smaller, or Alt-click (Option on a Mac) for the smallest piece." : "Click a part in the preview to work on it in its own thread. Click inside it again to go smaller."}</p><button class="btn" type="button" aria-pressed="${S.selPaused}">${S.selPaused ? "Back to selecting" : "Use the page"}</button>`;
+      row.querySelector("button").onclick = () => { S.selPaused = !S.selPaused; toFrame(v.id, { pb: "pause", on: S.selPaused }); refreshParts(item, n, v); };
+      box.appendChild(row);
+    }
+    const mine = [...S.parts.values()].filter((p) => p.variant === v.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    if (mine.length) {
+      const row = document.createElement("div"); row.className = "parts";
+      mine.forEach((p) => {
+        const t = p.thread && S.items.get(p.thread);
+        const el = document.createElement(t ? "button" : "span");
+        el.className = "chip" + (p.status === "open" ? " wait" : p.status === "threaded" ? " done" : "");
+        const who = p.session && (p.session.name || p.session);
+        el.textContent = p.status === "threaded" ? `${p.label} → its own thread${who ? " · with " + who : ""}` : p.status === "declined" ? `${p.label} · not branched` : who ? `${p.label} · with ${who}` : p.send ? `${p.label} · sent to Claude` : `${p.label} · not sent yet`;
+        if (p.reply) el.title = p.reply;
+        if (t) { el.type = "button"; el.onclick = () => { const target = $("i-" + t.id); if (target) target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); else { const all = document.querySelector('[data-filter="all"]'); all.click(); setTimeout(() => { const x = $("i-" + t.id); if (x) x.scrollIntoView({ block: "start" }); }, 100); } }; }
+        row.appendChild(el);
+      });
+      box.appendChild(row);
+    }
+    return box;
+  }
+  // The chosen part's note floats just above the part (below it when there's no room), over the page, so nothing moves
+  // and the part stays in view while you write about it. One overlay; it follows the part's frame on scroll and resize.
+  function partPanel(item, n, v, sel) {
+      const panel = document.createElement("form"); panel.className = "part-panel";
+      panel.innerHTML = `<p class="p-name">${esc(sel.label)}${sel.text ? ` <span>· ${esc(sel.text.slice(0, 60))}${sel.text.length > 60 ? "…" : ""}</span>` : ""}</p>
+        ${sel.trail && sel.trail.length > 1 ? `<p class="p-trail">${sel.trail.map(esc).join(" › ")}</p>` : ""}
+        <div class="p-step"><button class="btn" type="button" data-step="-1"${sel.canOut ? "" : " disabled"}>Larger part</button><button class="btn" type="button" data-step="1"${sel.canIn ? "" : " disabled"}>Smaller part</button></div>
+        <fieldset class="field"><legend>What should change</legend><textarea rows="2" placeholder="e.g. Make the total stand out and show the monthly price"></textarea><span class="check" aria-hidden="true">${icon("check")}</span></fieldset>
+        <div class="p-acts"><button class="btn primary" type="submit">Start a thread for it</button><button class="btn" type="button">Choose another part</button></div>`;
+      const ta = panel.querySelector("textarea"); const fld = panel.querySelector(".field");
+      ta.value = sel.note || ""; fld.classList.toggle("filled", !!ta.value.trim());   // the draft lives on selPick, so a re-render keeps it
+      ta.addEventListener("input", () => { sel.note = ta.value; fld.classList.toggle("filled", !!ta.value.trim()); });
+      ta.addEventListener("blur", () => { if (S.pending) { S.pending = false; setTimeout(() => render(true), 300); } });
+      panel.addEventListener("submit", (e) => { e.preventDefault(); sendPart(item, n, v, ta.value); });
+      panel.querySelectorAll("[data-step]").forEach((b) => { b.onclick = () => toFrame(v.id, { pb: "step", dir: +b.dataset.step }); });
+      panel.querySelector(".p-acts button[type=button]").onclick = () => { S.selPick = null; refreshParts(item, n, v); syncPop(); };
+      panel.addEventListener("keydown", (e) => { if (e.key === "Escape") { S.selPick = null; refreshParts(item, n, v); syncPop(); } });
+      return panel;
+  }
+  function syncPop() {
+    let pop = $("partPop"); const sel = S.selPick, v = sel && S.select === sel.variant && S.vars.get(sel.variant);
+    if (!v || S.readOnly) { if (pop) pop.remove(); return; }
+    if (!pop || pop.dataset.key !== sel.variant + "|" + sel.path) {
+      if (pop) pop.remove(); pop = document.createElement("div"); pop.id = "partPop"; pop.className = "part-pop";
+      pop.dataset.key = sel.variant + "|" + sel.path; pop.dataset.v = sel.variant;
+      pop.appendChild(partPanel(S.items.get(v.item), v.round, v, sel)); document.body.appendChild(pop);
+      const ta = pop.querySelector("textarea"); if (ta) ta.focus({ preventScroll: true });   // a new part: write straight away
+    }
+    placePop();
+  }
+  function placePop() {
+    const pop = $("partPop"), sel = S.selPick; if (!pop || !sel) return;
+    const ifr = [...document.querySelectorAll(".frame-box.selecting iframe")].find((f) => f.dataset.v === sel.variant && f.getBoundingClientRect().width > 0);
+    const W = Math.min(380, innerWidth - 16); pop.style.width = W + "px";
+    const fr = ifr ? ifr.getBoundingClientRect() : null, clip = ifr ? ifr.closest(".frame-clip").getBoundingClientRect() : null;
+    const k = fr && ifr.offsetWidth ? fr.width / ifr.offsetWidth : 1, r = sel.rect || { x: 0, y: 0, w: 0, h: 0 };
+    let top = fr ? Math.max(clip.top, fr.top + r.y * k) : 80, bottom = fr ? Math.min(clip.bottom, fr.top + (r.y + r.h) * k) : 80, left = fr ? fr.left + r.x * k : 8;
+    const H = pop.offsetHeight, gap = 10;
+    let y = top - H - gap; if (y < 8) y = Math.min(bottom + gap, innerHeight - H - 8);   // above the part; below it if the top of the window is in the way
+    left = Math.max(8, Math.min(left, innerWidth - W - 8));
+    pop.style.left = left + scrollX + "px"; pop.style.top = Math.max(8, y) + scrollY + "px";
+  }
+  addEventListener("resize", placePop); addEventListener("scroll", placePop, { passive: true });
+  function toFrame(id, msg) {                        // the scripted select-mode frames of a variant (two in "Both" view)
+    document.querySelectorAll(".frame-box.selecting iframe").forEach((f) => { if (f.dataset.v === id && f.contentWindow) f.contentWindow.postMessage(msg, "*"); });
+  }
+  const rectIn = (r) => (r && [r.x, r.y, r.w, r.h].every((x) => Number.isFinite(+x)) ? { x: +r.x, y: +r.y, w: +r.w, h: +r.h } : null);
+  function refreshParts(item, n, v) { const old = document.querySelector(`.v-parts[data-v="${CSS.escape(v.id)}"]`); if (old) old.replaceWith(partsArea(item, n, v)); }
+  window.addEventListener("message", (e) => {
+    const d = e.data; if (d && d.pb === "rect" && S.selPick) { const f = [...document.querySelectorAll("iframe")].find((x) => x.contentWindow === e.source); if (f && f.dataset.v === S.selPick.variant) { S.selPick.rect = rectIn(d.rect); placePop(); } return; }
+    if (!d || d.pb !== "part" || !S.select) return;
+    const ifr = [...document.querySelectorAll("iframe")].find((f) => f.contentWindow === e.source);
+    if (!ifr || ifr.dataset.v !== S.select) return;
+    const v = S.vars.get(S.select); if (!v) return;
+    const note = S.selPick && S.selPick.variant === v.id ? S.selPick.note : undefined;   // stepping larger or smaller keeps a half-typed note
+    S.selPick = { variant: v.id, part: String(d.part || "").slice(0, 60), label: String(d.label || "part").slice(0, 80), path: String(d.path || "").slice(0, 400), text: String(d.text || "").slice(0, 140),
+      trail: Array.isArray(d.trail) ? d.trail.slice(-4).map((x) => String(x).slice(0, 40)) : [], canOut: !!d.canOut, canIn: !!d.canIn, note, rect: rectIn(d.rect) };
+    const item = S.items.get(v.item); refreshParts(item, v.round, v); syncPop();
+  });
+
+  const msgs = new Map();                             // last status line per item, kept across re-renders
+  function status(itemId, text) { msgs.set(itemId, text); const el = els.get(itemId); const s = el && el.querySelector(".r-foot .status"); if (s) s.textContent = text; }
+
+  // An item's own component page: `page` on its doc, copied from the build record (pb.mjs set --url). Only claude.ai artifact links show, so no hand-typed or dead link appears.
+  // UI icons: Tabler Icons, outline (MIT; assets/tabler, with its LICENSE). The one way the page draws a glyph.
+  // window.PB_ICONS, from the project's brand.json uiIcons, sets the stroke and can point a name at another icon.
+  const ICON_PATHS = { check: '<path d="M5 12l5 5l10 -10"/>', close: '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>', back: '<path d="M15 6l-6 6l6 6"/>', forward: '<path d="M9 6l6 6l-6 6"/>', expand: '<path d="M6 9l6 6l6 -6"/>', minus: '<path d="M5 12l14 0"/>', plus: '<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
+    maximize: '<path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/>', spacing: '<path d="M4 4h16v16h-16z"/><path d="M8 8h8v8h-8z"/>', arrange: '<path d="M18 9l3 3l-3 3"/><path d="M15 12h6"/><path d="M6 9l-3 3l3 3"/><path d="M3 12h6"/><path d="M9 18l3 3l3 -3"/><path d="M12 15v6"/><path d="M15 6l-3 -3l-3 3"/><path d="M12 3v6"/>',
+    inputs: '<path d="M4 6l8 0"/><path d="M16 6l4 0"/><path d="M14 4v4"/><path d="M4 12l2 0"/><path d="M10 12l10 0"/><path d="M8 10v4"/><path d="M4 18l11 0"/><path d="M19 18l1 0"/><path d="M17 16v4"/>', view: '<path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/>',
+    changes: '<path d="M12 8l0 4l2 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/>', undo: '<path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/>', product: '<path d="M9 3h6"/><path d="M10 3v5l-4 9a2 2 0 0 0 2 3h8a2 2 0 0 0 2 -3l-4 -9v-5"/>', select: '<path d="M3 3l7.07 16.97l2.51 -7.39l7.39 -2.51l-16.97 -7.07"/><path d="M13 13l6 6"/>' }
+  function icon(name, size) {
+    const I = window.PB_ICONS || {}, d = (I.paths && I.paths[name]) || ICON_PATHS[name] || "", s = size || 16
+    return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${+I.stroke || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+  }
+  for (const [k, n] of [["prev", "back"], ["next", "forward"]]) { const b = document.querySelector(`[data-full="${k}"]`); if (b) b.innerHTML = icon(n, 20) }
+  document.documentElement.style.setProperty("--ic-fold", `url("data:image/svg+xml,${encodeURIComponent(icon("expand").replace('class="ic" ', 'xmlns="http://www.w3.org/2000/svg" '))}")`)
+  const PAGE = /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+\/?$/
+  // Made of / Used in: nested badges, one level of indent per level of nesting, each a link to that component's page.
+  // nodes: [{id, title, url, repeat, readiness, children}]; a repeat is a piece already listed above, shown without its children.
+  const READY = { designing: "Designing", ready: "Ready for dev", waiting: "Waiting", blocked: "Blocked", built: "Built" }
+  function badgeTree(el, label, nodes) {
+    if (!nodes || !nodes.length) return
+    const box = document.createElement("div"); box.className = "tree"; const l = document.createElement("span"); l.className = "tree-l"; l.textContent = label; box.append(l)
+    const list = (ns) => { const ul = document.createElement("ul"); for (const n of ns) { const li = document.createElement("li")
+      const b = document.createElement(PAGE.test(n.url || "") ? "a" : "span"); b.className = "badge" + (n.repeat ? " repeat" : "")
+      if (b.tagName === "A") { b.href = n.url; b.target = "_top" }
+      if (n.readiness) { const d = document.createElement("i"); d.className = "dot r-" + n.readiness; d.title = READY[n.readiness] || n.readiness; b.append(d); b.title = `${n.title}: ${READY[n.readiness] || n.readiness}` }
+      b.append(n.title + (n.repeat ? " (above)" : "")); li.append(b); if (n.children && n.children.length) li.append(list(n.children)); ul.append(li) } return ul }
+    box.append(list(nodes)); el.append(box)
+  }
+  const usesOfItem = (id) => ((S.items.get(id) || {}).uses || []).filter((x) => x !== id && S.items.has(x))
+  const usersOfItem = (id) => [...S.items.values()].filter((it) => it.id !== id && (it.uses || []).includes(id)).map((it) => it.id)
+  function itemTree(id, next, seen = new Set([id])) { return next(id).map((x) => { const it = S.items.get(x) || {}, n = { id: x, title: it.title || x, url: pageOf(it) || null }; if (seen.has(x)) return { ...n, repeat: true, children: [] }; seen.add(x); return { ...n, children: itemTree(x, next, seen) } }) }
+  const treeDown = (id) => itemTree(id, usesOfItem), treeUp = (id) => itemTree(id, usersOfItem)
+  const pageOf = (it) => typeof it?.page === "string" && /^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+\/?$/.test(it.page) ? it.page : ""
+
+  // ---------- render ----------
+  function buildItem(item) {
+    const el = document.createElement("section"); el.className = "item"; el.id = "i-" + item.id;
+    el.innerHTML = `<header class="i-head"><h2 class="i-title"></h2><span class="chip i-owner" hidden></span><span class="chip i-state"></span></header>
+      <p class="i-uses" hidden></p><div class="i-tree"></div>
+      <div class="decision"><span class="tag"></span><p></p></div>
+      <div class="round"></div>
+      <details class="hist"><summary>History <span class="hn"></span></summary><ol class="h-list"></ol></details>`;
+    const det = el.querySelector("details.hist");
+    det.addEventListener("toggle", () => { if (det.open) fillHistory(S.items.get(item.id) || item, det.querySelector(".h-list")); });
+    els.set(item.id, el); return el;
+  }
+  function roundBlock(item, r) {
+    const vs = varsOf(item.id, r.n); const p = pickOf(item.id, r.n);
+    const wrap = document.createElement("div"); wrap.className = "round";
+    wrap.innerHTML = `<p class="r-brief"><b>Round ${r.n}</b>${inline(r.brief || "")}</p>`;
+    const grid = document.createElement("div"); grid.className = "variants" + (S.view === "focus" ? " focus" : "");
+    grid.style.setProperty("--vmin", item.level === "sheet" ? "100%" : item.level === "screen" || item.level === "flow" ? "300px" : item.level === "element" ? "220px" : "300px");
+    let list = vs; let idx = 0;
+    if (S.view === "focus" && vs.length) {
+      idx = Math.min(S.focusIdx.get(item.id) || 0, vs.length - 1); list = [vs[idx]];
+      const nav = document.createElement("div"); nav.className = "focus-nav";
+      nav.innerHTML = `<button class="btn" type="button" aria-label="Previous variant">${icon("back", 20)}</button><span class="pos">${idx + 1} of ${vs.length}</span><button class="btn" type="button" aria-label="Next variant">${icon("forward", 20)}</button>`;
+      const [prev, next] = nav.querySelectorAll("button");
+      prev.disabled = idx === 0; next.disabled = idx === vs.length - 1;
+      prev.onclick = () => { S.focusIdx.set(item.id, idx - 1); render(true); };
+      next.onclick = () => { S.focusIdx.set(item.id, idx + 1); render(true); };
+      wrap.appendChild(nav);
+    }
+    list.forEach((v) => {
+      const card = document.createElement("article"); card.className = "v" + (p && p.variant === v.id ? " picked" : "");
+      card.innerHTML = `<div class="v-head"><span class="v-label">${esc(v.label)}</span>${v.recommended ? '<span class="v-rec">Recommended</span>' : ""}</div>${v.why ? `<p class="v-why">${inline(v.why)}</p>` : ""}<div class="frames"></div><div class="v-actions"><button class="btn" type="button"></button></div>`;
+      const frames = card.querySelector(".frames");
+      const sheet = item.level === "sheet"; const big = sheet || item.level === "screen" || item.level === "flow";
+      if (sheet) frames.appendChild(frameEl(v, "sheet", item.level, true));
+      else {
+        if (!big || S.frame !== "desktop") frames.appendChild(frameEl(v, "phone", item.level, true));
+        if (big && S.frame !== "phone") frames.appendChild(frameEl(v, "desktop", item.level, true));
+      }
+      const b = card.querySelector(".v-actions .btn"); const on = p && p.variant === v.id;
+      b.textContent = on ? "Picked" : "Pick " + v.label; b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.disabled = S.readOnly; b.onclick = () => pick(item, r.n, v.id);
+      if (big) { const t = document.createElement("button"); t.className = "btn"; t.type = "button"; t.textContent = "Try it full screen"; t.onclick = () => openFull(item, r.n, v.id); card.querySelector(".v-actions").prepend(t); }
+      if (item.level !== "tokens") {                  // "Select a part": branch one piece of this variant into its own thread
+        const selOn = S.select === v.id; const s = document.createElement("button"); s.className = "btn"; s.type = "button";
+        s.textContent = selOn ? "Done selecting" : "Select a part"; s.classList.toggle("on", selOn); s.setAttribute("aria-pressed", selOn ? "true" : "false");
+        s.disabled = S.readOnly; s.onclick = () => { S.select = selOn ? null : v.id; S.selPick = null; S.selPaused = false; render(true); };
+        card.querySelector(".v-actions").appendChild(s);
+        card.appendChild(partsArea(item, r.n, v));
+      }
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+    const sys = vs.map((v) => ({ v, s: systemOf(v) })).filter((x) => x.s);
+    if (sys.length >= 2) wrap.appendChild(systemsBlock(item, sys));
+    const foot = document.createElement("form"); foot.className = "r-foot";
+    foot.innerHTML = `<fieldset class="field"><legend>Note or mix request</legend><textarea id="note-${esc(item.id)}-${r.n}" rows="2" placeholder="e.g. A's header with B's spacing, or what to change next"></textarea><span class="check" aria-hidden="true">${icon("check")}</span></fieldset><span class="status" aria-live="polite"></span>`;
+    foot.querySelector(".status").textContent = msgs.get(item.id) || "";
+    const ta = foot.querySelector("textarea"); const fld = foot.querySelector(".field");
+    ta.value = (p && p.note) || ""; fld.classList.toggle("filled", !!ta.value.trim()); ta.disabled = S.readOnly;
+    ta.addEventListener("blur", () => { if (S.pending) { S.pending = false; setTimeout(() => render(true), 300); } });
+    ta.addEventListener("input", () => { fld.classList.toggle("filled", !!ta.value.trim()); noteDraft(item, r.n, ta.value); });
+    foot.addEventListener("submit", (e) => e.preventDefault());
+    wrap.appendChild(foot);
+    return wrap;
+  }
+  function historyHTML(item, openN) {
+    const parts = [];
+    roundsOf(item.id).filter((r) => r.n !== openN).forEach((r) => {
+      const p = pickOf(item.id, r.n); const v = p && S.vars.get(p.variant);
+      parts.push(`<li class="h-r"><div><p class="meta">Round ${r.n} · ${v ? "picked " + esc(v.label) : "no pick"}</p><p>${inline(r.brief || "")}</p>${p && p.note ? `<p class="h-pn">${inline(p.note)}</p>` : ""}</div><div class="h-vars" data-n="${r.n}"></div></li>`);
+      [...S.notes.values()].filter((n) => n.item === item.id && n.after === r.n).forEach((n) => parts.push(`<li class="h-note ${n.author === "you" ? "you" : ""}"><span class="who">${n.author === "you" ? "You" : "Claude"}</span>${inline(n.text || "")}</li>`));
+    });
+    return parts;
+  }
+  function fillHistory(item, ol) {                    // thumbnails load only while the history is open
+    ol.querySelectorAll(".h-vars").forEach((box) => {
+      if (box.childElementCount) return;
+      const n = +box.dataset.n; const p = pickOf(item.id, n);
+      box.style.setProperty("--hmin", item.level === "sheet" ? "220px" : "150px");
+      varsOf(item.id, n).forEach((v) => {
+        const on = !!(p && p.variant === v.id); const b = document.createElement("button");
+        b.type = "button"; b.className = "h-v" + (on ? " picked" : ""); b.setAttribute("aria-label", `Open round ${n}, ${v.label}`);
+        b.innerHTML = `<span>${esc(v.label)}${on ? " · picked" : ""}</span>`;
+        b.appendChild(frameEl(v, item.level === "sheet" ? "sheet" : "phone", item.level, false, { thumb: true }));
+        b.onclick = () => openFull(item, n, v.id); box.appendChild(b);
+      });
+    });
+  }
+  // ---------- systems: colour, type, spacing, corners and assets, side by side ----------
+  function inferSystem(css) {                         // no `system` on the variant: read what its :root variables say
+    const block = (sel) => { const m = String(css).match(new RegExp("(?:^|[}\\s])" + sel + "\\s*\\{([^}]*)\\}")); return m ? m[1] : ""; };
+    const decls = (b) => [...b.matchAll(/--([\w-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], m[2].trim()]);
+    const light = decls(block(":root")); if (!light.length) return null;
+    const dark = new Map(decls(block("\\[data-theme=[\"']?dark[\"']?\\]")));
+    const px = (x) => /^\d+(\.\d+)?px$/.test(x);
+    const sys = {
+      colors: light.filter(([, x]) => /^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|oklch\()/i.test(x)).slice(0, 16).map(([k, x]) => ({ name: k, light: x, dark: dark.get(k) || "" })),
+      type: light.filter(([k, x]) => /font|family|disp|mono|serif|sans/i.test(k) && /[a-z]/i.test(x) && /,|'|"/.test(x)).map(([k, x]) => ({ name: k, font: x })),
+      space: [...new Set(light.filter(([k, x]) => /(^|-)(s|sp|space|spacing|gap|pad)(-|\d|$)/.test(k) && px(x)).map(([, x]) => parseFloat(x)))].sort((a, b) => a - b),
+      radius: light.filter(([k, x]) => /(^|-)(r|rad|radius|round|corner)(-|\d|$)/.test(k) && px(x)).map(([k, x]) => ({ name: k, px: parseFloat(x) })),
+      assets: [], inferred: true };
+    return sys.colors.length || sys.type.length || sys.space.length || sys.radius.length ? sys : null;
+  }
+  const systemOf = (v) => { const r = resolveVariant(v); return r.system || inferSystem(r.css); };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const SYS_ROWS = [
+    ["Colour", "colors", (s, c) => s.colors.forEach((x) => { const r = mk("div", "sw-c"); const i = mk("i"); i.style.background = x[S.ptheme] || x.light; r.append(i, mk("b", "", x.name), " " + (x[S.ptheme] || x.light)); c.appendChild(r); })],
+    ["Type", "type", (s, c) => s.type.forEach((t) => { const p = mk("p", "ty-s", t.name);
+      Object.assign(p.style, { fontFamily: t.font, fontSize: Math.min(t.size || 20, 32) + "px", lineHeight: t.lh || 1.2, fontWeight: t.weight || 500, letterSpacing: t.track || "normal" });
+      p.appendChild(mk("span", "", t.size ? `${t.size}/${t.lh} · ${t.weight}` : String(t.font).split(",")[0].replace(/['"]/g, ""))); c.appendChild(p); })],
+    ["Spacing", "space", (s, c) => s.space.forEach((x) => { const r = mk("div", "sp-b"); const i = mk("i"); i.style.width = Math.min(x * 2, 160) + "px"; r.append(i, String(x)); c.appendChild(r); })],
+    ["Corners", "radius", (s, c) => { const row = mk("div", "rd-row"); s.radius.forEach((x) => { const d = mk("div", "rd-s"); const i = mk("i"); i.style.borderRadius = Math.min(x.px, 18) + "px"; d.append(i, `${x.name} ${x.px}`); row.appendChild(d); }); c.appendChild(row); }],
+    ["Assets", "assets", (s, c) => s.assets.forEach((a) => { const p = mk("p", "as-s"); p.appendChild(mk("b", "", a.kind));
+      if (a.css && !/var\(/.test(a.css)) { const i = mk("i"); i.style.background = a.css; p.appendChild(i); } p.append(a.idea || ""); c.appendChild(p); })],
+  ];
+  function systemsBlock(item, sys) {
+    const det = mk("details", "sys"); det.open = S.sysOpen.has(item.id);
+    det.addEventListener("toggle", () => { if (det.open) S.sysOpen.add(item.id); else S.sysOpen.delete(item.id); });
+    det.appendChild(mk("summary", "", "Compare systems"));
+    const sc = mk("div", "sys-scroll"); const g = mk("div", "sys-grid"); g.style.setProperty("--n", sys.length); sc.appendChild(g); det.appendChild(sc);
+    const cell = (cls, row) => g.appendChild(mk("div", cls + (row % 2 ? " alt" : "")));
+    cell("g", 0); sys.forEach(({ v, s }) => { const c = cell("hd", 0); c.textContent = v.label; if (s.inferred) c.appendChild(mk("span", "from", "read from its CSS")); });
+    let row = 0;
+    SYS_ROWS.forEach(([name, key, draw]) => { if (!sys.some(({ s }) => (s[key] || []).length)) return; row++;
+      cell("g", row).textContent = name; sys.forEach(({ s }) => { const c = cell("", row); if ((s[key] || []).length) draw(s, c); }); });
+    return det;
+  }
+  function render(keepScroll) {
+    const items = [...S.items.values()].sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    const open = (i) => { const rs = roundsOf(i.id); const last = rs[rs.length - 1]; return i.status !== "settled" && !!last && last.status !== "closed"; };
+    const waiting = items.filter(open), decided = items.filter((i) => i.status === "settled");
+    $("waitN").textContent = waiting.length; $("doneN").textContent = decided.length;
+    $("cnt-open").textContent = waiting.length; $("cnt-decided").textContent = decided.length; $("cnt-all").textContent = items.length;
+    const shown = S.filter === "open" ? waiting : S.filter === "decided" ? decided : items;
+    const main = $("levels"); const seq = [];   // the wanted order; nodes move only if it changed, since moving a node drops focus and reloads its frames
+    $("empty").hidden = shown.length > 0;
+    if (!shown.length && items.length) { $("empty").querySelector("h2").textContent = S.filter === "open" ? "Nothing is waiting on you" : "Nothing decided yet"; $("empty").querySelector("p").textContent = "Switch the filter to see the other design threads."; }
+    LEVELS.forEach(([lv, name]) => {
+      const group = shown.filter((i) => (i.level || "component") === lv); if (!group.length) return;
+      const h = document.createElement("h2"); h.className = "level-h"; h.textContent = name; seq.push(h);
+      group.forEach((item) => {
+        const el = els.get(item.id) || buildItem(item);
+        { const t = el.querySelector(".i-title"), pu = pageOf(item); t.replaceChildren(); if (pu) { const a = document.createElement("a"); a.href = pu; a.target = "_top"; a.className = "i-link"; a.textContent = item.title || item.id; t.append(a) } else t.textContent = item.title || item.id }
+        const isOpen = open(item); const st = el.querySelector(".i-state");
+        st.textContent = item.status === "settled" ? "Decided" : isOpen ? "Waiting on you" : "In progress"; st.className = "chip i-state " + (item.status === "settled" ? "done" : isOpen ? "wait" : "");
+        const ow = el.querySelector(".i-owner"); const owner = item.owner && (item.owner.name || item.owner);
+        ow.hidden = !owner || item.status === "settled"; ow.textContent = owner ? "With " + owner : "";
+        const uses = el.querySelector(".i-uses"); const u = item.uses || [];
+        const from = item.from && item.from.item ? `Branched from ${(S.items.get(item.from.item) || {}).title || item.from.item}${item.from.label ? " · " + item.from.label : ""}` : "";
+        uses.replaceChildren(); if (from) uses.append(from);
+        uses.hidden = !from;
+        // Made of / Used in, nested all the way, each badge linking to that item's own component page
+        const tr = el.querySelector(".i-tree"), tsig = JSON.stringify([treeDown(item.id), treeUp(item.id)]); if (tr.dataset.sig !== tsig) { tr.dataset.sig = tsig; tr.replaceChildren(); badgeTree(tr, "Made of", treeDown(item.id)); badgeTree(tr, "Used in", treeUp(item.id)) }
+        const dec = el.querySelector(".decision"); dec.classList.toggle("none", !item.decision);
+        dec.querySelector(".tag").textContent = item.decision ? "Current decision" : "No decision yet";
+        dec.querySelector("p").innerHTML = item.decision ? inline(item.decision) : "Pick a variant below, or leave a note for the next round.";
+        const rs = roundsOf(item.id); const cur = rs[rs.length - 1];
+        const typing = document.activeElement && document.activeElement.tagName === "TEXTAREA" && el.contains(document.activeElement);
+        const rsig = roundSig(item, cur);
+        if (typing) { if (el.dataset.rsig !== rsig) S.pending = true; }
+        else if (el.dataset.rsig !== rsig) {
+          el.dataset.rsig = rsig;
+          const slot = el.querySelector(".round"); slot.replaceWith(Object.assign(document.createElement("div"), { className: "round" }));
+          if (cur && item.status !== "settled") el.querySelector(".round").replaceWith(roundBlock(item, cur));
+        } else if (cur) {                                // same round: only bring a note written elsewhere into a field that isn't in use
+          const ta = el.querySelector(".r-foot textarea"), p = pickOf(item.id, cur.n), v = (p && p.note) || "";
+          if (ta && ta.value !== v && !localNote(item.id + "-r" + cur.n)) { ta.value = v; ta.closest(".field").classList.toggle("filled", !!v.trim()); }
+        }
+        const hp = historyHTML(item, item.status !== "settled" && cur ? cur.n : null);
+        const det = el.querySelector("details.hist"); det.hidden = !hp.length; det.querySelector(".hn").textContent = "· " + hp.length;
+        const ol = det.querySelector(".h-list"); const sig = hp.join("");
+        if (ol.dataset.sig !== sig) { ol.innerHTML = sig; ol.dataset.sig = sig; }   // rebuild only when a round, pick or note changed, so open thumbnails don't reload
+        if (det.open) fillHistory(item, ol);
+        seq.push(el);
+      });
+    });
+    const now = [...main.children].filter((n) => n.matches(".level-h, .item"));
+    const same = now.length === seq.length && now.every((n, i) => n === seq[i] || (n.matches(".level-h") && seq[i].matches(".level-h") && n.textContent === seq[i].textContent));
+    if (!same) { now.forEach((n) => n.remove()); seq.forEach((n) => main.appendChild(n)); }
+    renderDock();
+    syncPop();
+  }
+  // What a round block shows, apart from the note text (the field keeps that itself). Equal: the round isn't rebuilt,
+  // so a save's own echo or a change to another item leaves this round's frames and fields alone.
+  function roundSig(item, cur) {
+    if (!cur || item.status === "settled") return "none";
+    const p = pickOf(item.id, cur.n), vs = varsOf(item.id, cur.n), mine = new Set(vs.map((v) => v.id));   // only this round's own state, so another item's change leaves it alone
+    const sel = S.selPick && mine.has(S.selPick.variant) ? S.selPick : null, parts = [...S.parts.values()].filter((x) => mine.has(x.variant));
+    // what each frame would show (tokens and x-use embeds included), so a tokens edit or an embedded item's new pick redraws it
+    return JSON.stringify([cur, vs, vs.map((v) => srcdoc(v, false)), parts, p ? p.variant : null, item.level, S.view, S.focusIdx.get(item.id) || 0, S.frame, S.ptheme, S.readOnly, mine.has(S.select) ? S.select : null, sel ? [sel.variant, sel.path] : null, mine.has(S.select) && S.selPaused]);
+  }
+  function note(t) { const n = $("notice"); n.textContent = t; n.hidden = !t; }
+
+  // ---------- send to Claude ----------
+  // Unsent = what Claude hasn't seen: a pick or note on an open round newer than both its last send and Claude's last read,
+  // and part requests still open that no send carries yet. The send lists ids, never copies of the text.
+  function unsent() {
+    const floor = String(S.meta.lastReadAt || ""); const inSend = new Set();   // a row a send already lists counts as sent, even if its mark failed
+    S.sends.forEach((s) => { (s.parts || []).forEach((id) => inSend.add("part:" + id)); (s.picks || []).forEach((x) => inSend.add("pick:" + x.id + "@" + x.at)); });
+    const picks = [...S.picks.entries()].filter(([id, p]) => {
+      const item = S.items.get(p.item); const r = S.rounds.get(id);
+      if (!item || item.status === "settled" || !r || r.status === "closed") return false;
+      if (!p.variant && !String(p.note || "").trim() && !p.sentAt) return false;
+      if (noteDirty.has(id)) return true;
+      const at = String(p.at || ""); return at > String(p.sentAt || "") && at > floor && !inSend.has("pick:" + id + "@" + p.at);
+    });
+    const parts = [...S.parts.entries()].filter(([id, p]) => p.status === "open" && !p.send && !p.session && !inSend.has("part:" + id));
+    return { picks, parts, n: picks.length + parts.length };
+  }
+  const inboxName = () => { const x = S.meta.inbox; return x ? String(x.name || x) : ""; };
+  // meta/board.watch {every: minutes, at}: written by each tick of a /loop the operator started in the orchestrator's chat.
+  // Fresh (within 2.5 intervals) means a send is picked up within that many minutes; stale means no one is watching.
+  const watching = () => { const w = S.meta.watch, m = w && +w.every; return m > 0 && m <= 60 && Date.now() - Date.parse(w.at) < m * 150000 ? m : 0; };
+  const sayLine = () => `board sent: ${S.meta.title || document.title}`;
+  function latestSend() { let best = null; S.sends.forEach((s, id) => { if (!best || String(s.at || "") > String(best.at || "")) best = { id, ...s }; }); return best; }
+  function sendMsg(s) {
+    if (!s) return "";
+    const n = s.count || 0, them = n === 1 ? "it" : "them", by = s.by ? String(s.by.name || s.by) : "", ups = Array.isArray(s.updates) ? s.updates : [];
+    const where = inboxName() ? `in ${inboxName()}'s chat` : "in the Claude chat that runs this board";
+    if (s.status === "open") { const w = watching(), who = inboxName() || "Claude";
+      return w ? `Sent ${n} update${n === 1 ? "" : "s"}. ${who} checks the board every ${w} min and picks ${them} up then.` : `Saved ${n} update${n === 1 ? "" : "s"}. No one is watching the board right now: say “${sayLine()}” ${where} to start ${them}.`; }
+    const started = ups.filter((u) => u.state === "started").length, queued = ups.filter((u) => u.state !== "started" && u.state !== "done").length;
+    if (s.status === "claimed") return ups.length ? `${by || "Claude"} started ${started} session${started === 1 ? "" : "s"} for your updates${queued ? `; ${queued} more ${queued === 1 ? "waits" : "wait"} for a free slot` : ""}.` : `${by || "Claude"} is reading your ${n} update${n === 1 ? "" : "s"}.`;
+    if (s.status === "done") return `${by || "Claude"} handed out all ${ups.length || n} update${(ups.length || n) === 1 ? "" : "s"}.`;
+    return "";
+  }
+  function sendRows(u) {
+    const title = (id) => (S.items.get(id) || {}).title || id;
+    const rows = u.picks.map(([, p]) => { const v = p.variant && S.vars.get(p.variant); const note = String(p.note || "").trim();
+      return [`${title(p.item)} · round ${p.round}`, [v ? "Picked " + v.label : "", note].filter(Boolean).join(" · ") || "No pick"]; });
+    u.parts.forEach(([, p]) => rows.push([`${title(p.item)} · ${p.label}`, p.note || "Branch this part"]));
+    return rows;
+  }
+  function renderDock() {
+    const dock = $("dock"); const fab = $("fab"); const sheet = $("sendSheet"); const msg = $("dockMsg");
+    const u = db && !S.readOnly ? unsent() : { n: 0, picks: [], parts: [] };
+    const s = latestSend(); const recent = s && (s.status !== "done" || Date.now() - Date.parse(s.doneAt || s.at || 0) < 15 * 60e3);
+    const text = recent && S.msgHidden !== s.id + s.status + (s.updates || []).length ? sendMsg(s) : "";
+    if (!S.flash && msg.textContent !== text) { msg.textContent = text; }
+    const showMsg = !!(S.flash || text) && !S.sendOpen;
+    if (msg.hidden === showMsg) { msg.hidden = !showMsg; if (showMsg) enter(msg); }
+    $("fabN").textContent = u.n;
+    const showFab = u.n > 0 || S.sendOpen;
+    if (fab.hidden === showFab) { fab.hidden = !showFab; if (showFab) enter(fab); }
+    fab.setAttribute("aria-expanded", String(S.sendOpen));
+    dock.hidden = !db || S.readOnly || !!S.select || (!showFab && !showMsg);
+    if (S.sendOpen) {
+      const rows = sendRows(u); const list = $("sendList");
+      const sig = JSON.stringify(rows); if (list.dataset.sig !== sig) { list.dataset.sig = sig;
+        list.replaceChildren(...rows.map(([a, b]) => { const li = document.createElement("li"); const bb = document.createElement("b"); bb.textContent = a; const sp = document.createElement("span"); sp.textContent = b; li.append(bb, sp); return li; })); }
+      $("sendSub").textContent = inboxName() ? `To ${inboxName()}. It starts one fresh session per update.` : "Claude starts one fresh session per update.";
+      const go = $("sendGo"); if (!S.sending) go.textContent = `Send ${u.n} update${u.n === 1 ? "" : "s"}`; go.disabled = S.sending || u.n === 0;
+    }
+  }
+  function enter(el) { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; el.classList.add("enter"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter"))); }
+  function openSend(on) {
+    S.sendOpen = on; const sheet = $("sendSheet"); sheet.hidden = !on;
+    if (on) { S.flash = ""; enter(sheet); renderDock(); $("sendGo").focus({ preventScroll: true }); } else { renderDock(); $("fab").focus({ preventScroll: true }); }
+  }
+  async function sendAll() {
+    if (S.sending || !db || S.readOnly) return;
+    const line = sayLine(); let copied = false;
+    try { navigator.clipboard.writeText(line).then(() => { copied = true; }, () => {}); } catch (e) {}   // from the click, before any await
+    S.sending = true; $("sendGo").textContent = "Sending…"; $("sendGo").disabled = true;
+    try { await Promise.all([...noteDirty].map((id) => { clearTimeout(noteTimers.get(id)); return saveNote(id); })); }
+    catch (e) { S.sending = false; renderDock(); $("sendSub").textContent = "A note didn't save, so nothing was sent. Try again."; return; }
+    const u = unsent(); const note = $("sendNote").value.trim();
+    if (!u.n) { S.sending = false; openSend(false); return; }
+    const id = "s-" + Date.now().toString(36); const at = new Date().toISOString();
+    const doc = { at, status: "open", count: u.n, board: S.meta.title || "", note, picks: u.picks.map(([pid, p]) => ({ id: pid, at: p.at })), parts: u.parts.map(([pid]) => pid) };
+    try { await db.doc("sends/" + id).set(doc); }
+    catch (e) { S.sending = false; renderDock(); $("sendSub").textContent = "Not sent. Check the connection and try again."; return; }
+    S.sends.set(id, doc);
+    u.picks.forEach(([pid, p]) => S.picks.set(pid, { ...p, sentAt: p.at })); u.parts.forEach(([pid, p]) => S.parts.set(pid, { ...p, send: id }));
+    $("sendNote").value = ""; $("sendNote").closest(".field").classList.remove("filled");
+    S.sending = false; S.msgHidden = null; openSend(false); render(true);
+    // Mark each row as sent. If a mark fails, the send still lists the row, so Claude gets it either way.
+    await Promise.allSettled([...u.picks.map(([pid, p]) => db.doc("picks/" + pid).update({ sentAt: p.at })), ...u.parts.map(([pid]) => db.doc("parts/" + pid).update({ send: id }))]);
+    setTimeout(() => { if (copied) { S.flash = `${sendMsg(doc)} The line is copied, so you can paste it.`; $("dockMsg").textContent = S.flash; renderDock(); setTimeout(() => { S.flash = ""; renderDock(); }, 12000); } }, 50);
+  }
+  $("fab").addEventListener("click", () => openSend(!S.sendOpen));
+  $("sendCancel").addEventListener("click", () => openSend(false));
+  $("sendSheet").addEventListener("submit", (e) => { e.preventDefault(); sendAll(); });
+  $("sendNote").addEventListener("input", (e) => e.target.closest(".field").classList.toggle("filled", !!e.target.value.trim()));
+  $("dockMsg").addEventListener("click", () => { const s = latestSend(); S.flash = ""; S.msgHidden = s ? s.id + s.status + (s.updates || []).length : null; renderDock(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.sendOpen && $("full").hidden) openSend(false); });
+
+  // ---------- full-screen try view ----------
+  const FULL = { item: null, n: 0, id: null, zoom: "fit", fx: null, fy: null };
+  function openFull(item, n, id, o = {}) { FULL.item = item; FULL.n = n; FULL.id = id; FULL.zoom = o.zoom || "fit"; FULL.fx = o.fx ?? null; FULL.fy = o.fy ?? null;
+    $("full").hidden = false; document.body.style.overflow = "hidden"; drawFull(); }
+  function closeFull() { $("full").hidden = true; document.body.style.overflow = ""; FULL.item = null; }
+  function drawFull() {
+    const vs = varsOf(FULL.item.id, FULL.n); const i = Math.max(0, vs.findIndex((x) => x.id === FULL.id)); const v = vs[i]; if (!v) return closeFull();
+    const stage = $("full").querySelector(".stage"); stage.innerHTML = ""; stage.scrollTo(0, 0);
+    const ifr = document.createElement("iframe"); ifr.title = v.label + " full screen";
+    ifr.setAttribute("sandbox", resolveVariant(v).motion ? "allow-scripts allow-forms" : "allow-same-origin"); setDoc(ifr, srcdoc(v), !!resolveVariant(v).motion); stage.appendChild(ifr);
+    const sheet = FULL.item.level === "sheet"; const actual = sheet && FULL.zoom === "actual";
+    stage.classList.toggle("actual", actual);
+    const fit = () => {
+      const W = stage.clientWidth, H = stage.clientHeight; const top = 0;
+      if (actual) {                                   // actual size: the stage scrolls both ways, so a phone can pan around a 1600-wide sheet
+        let h = resolveVariant(v).height || FR.sheet.h; try { h = Math.max(h, ifr.contentDocument.documentElement.scrollHeight); } catch (e) {}
+        Object.assign(ifr.style, { width: "1600px", height: h + "px", left: "0", top: "0", transform: "none" });
+        if (FULL.fx != null && ifr.dataset.loaded) { stage.scrollTo(FULL.fx * 1600 - W / 2, FULL.fy * h - H / 2); FULL.fx = FULL.fy = null; }
+        return;
+      }
+      if (sheet) { const s2 = Math.min(1, W / 1600); Object.assign(ifr.style, { width: "1600px", height: Math.round(H / s2) + "px", left: Math.round((W - 1600 * s2) / 2) + "px", top: "0", transform: `scale(${s2})`, transformOrigin: "0 0" }); return; }
+      if (W <= 480) { Object.assign(ifr.style, { width: W + "px", height: H + "px", left: "0", top: top + "px", transform: "none" }); return; }
+      const sc = Math.min(1, H / 844, W / 390);
+      Object.assign(ifr.style, { width: "390px", height: "844px", left: Math.round((W - 390 * sc) / 2) + "px", top: top + "px", transform: `scale(${sc})` });
+    };
+    ifr.addEventListener("load", () => { ifr.dataset.loaded = "1"; fit(); });
+    fit(); window.onresize = () => { if (!$("full").hidden) fit(); };
+    const p = pickOf(FULL.item.id, FULL.n); const on = p && p.variant === v.id;
+    const rs = roundsOf(FULL.item.id); const rd = S.rounds.get(FULL.item.id + "-r" + FULL.n); const closed = !!(rd && rd.status === "closed");
+    $("full").querySelector(".lbl").textContent = `${rs.length > 1 ? "Round " + FULL.n + " · " : ""}${v.label}${v.recommended ? " · Recommended" : ""} · ${i + 1} of ${vs.length}`;
+    const rseg = $("full").querySelector("[data-roundseg]"); rseg.hidden = rs.length < 2;
+    rseg.innerHTML = rs.map((r) => `<button type="button" data-round="${r.n}" aria-pressed="${r.n === FULL.n}">Round ${r.n}</button>`).join("");
+    const zseg = $("full").querySelector("[data-zoomseg]"); zseg.hidden = !sheet;
+    zseg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.zoom === (actual ? "actual" : "fit"))));
+    const prev = $("full").querySelector('[data-full="prev"]'), next = $("full").querySelector('[data-full="next"]'), pk = $("full").querySelector('[data-full="pick"]');
+    prev.disabled = i === 0; next.disabled = i === vs.length - 1;
+    pk.textContent = closed ? "Round closed" : on ? "Picked" : "Pick " + v.label; pk.disabled = S.readOnly || closed;
+  }
+  $("full").querySelector(".bar").addEventListener("click", (e) => {
+    const btn = e.target.closest("button"); if (!btn) return;
+    if (btn.dataset.zoom) { FULL.zoom = btn.dataset.zoom; return drawFull(); }
+    if (btn.dataset.round) {                          // another round of this thread: its pick, else its recommended, else its first variant
+      const n = +btn.dataset.round; const vs2 = varsOf(FULL.item.id, n); const p2 = pickOf(FULL.item.id, n);
+      const v2 = (p2 && vs2.find((x) => x.id === p2.variant)) || vs2.find((x) => x.recommended) || vs2[0]; if (!v2) return;
+      FULL.n = n; FULL.id = v2.id; return drawFull();
+    }
+    const k = btn.dataset.full; if (!k) return;
+    const vs = varsOf(FULL.item.id, FULL.n); const i = vs.findIndex((x) => x.id === FULL.id);
+    if (k === "close") return closeFull();
+    if (k === "prev" && i > 0) { FULL.id = vs[i - 1].id; drawFull(); }
+    if (k === "next" && i < vs.length - 1) { FULL.id = vs[i + 1].id; drawFull(); }
+    if (k === "pick") { pick(FULL.item, FULL.n, FULL.id).then(drawFull); drawFull(); }
+  });
+  document.addEventListener("keydown", (e) => { if ($("full").hidden) return; if (e.key === "Escape") closeFull(); if (e.key === "ArrowLeft") $("full").querySelector('[data-full="prev"]').click(); if (e.key === "ArrowRight") $("full").querySelector('[data-full="next"]').click(); });
+
+  // ---------- controls ----------
+  const bindSeg = (attr, key, isTab) => document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.addEventListener("click", () => {
+    S[key] = b.dataset[attr]; pref(key, S[key]);
+    document.querySelectorAll(`[data-${attr}]`).forEach((x) => x.setAttribute(isTab ? "aria-selected" : "aria-pressed", x === b ? "true" : "false"));
+    render(true);
+  }));
+  bindSeg("filter", "filter", true); bindSeg("view", "view"); bindSeg("frame", "frame"); bindSeg("ptheme", "ptheme");
+  ["filter", "view", "frame", "ptheme"].forEach((k) => { const v = pref(k); const b = v && document.querySelector(`[data-${k}="${v}"]`); if (b) b.click(); });
+
+  async function boot() {
+    const slow = setTimeout(() => note("The board can't reach its saved designs yet. It will fill in once the connection comes back."), 10000);
+    db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+    if (!db) { clearTimeout(slow); note("Open this board in Claude to see and pick designs."); S.readOnly = true; return; }
+    const loaded = () => { clearTimeout(slow); if ($("notice").textContent.startsWith("The board can't")) note(""); };
+    const fail = (e) => { clearTimeout(slow); note(e && e.code === "revoked" ? "This board is no longer available to you." : "The board lost its connection. Reload the page to reconnect."); };
+    db.doc("meta/board").onSnapshot((s) => {
+      S.meta = s.exists ? s.data() : {}; if (S.meta.title) $("title").textContent = S.meta.title;
+      (S.meta.fonts || []).forEach((u) => { if (typeof u !== "string" || document.querySelector(`link[data-font="${CSS.escape(u)}"]`)) return;   // the systems table sets type in each variant's fonts
+        const l = document.createElement("link"); l.rel = "stylesheet"; l.href = u; l.dataset.font = u; document.head.appendChild(l); });
+      if (S.meta.theme && S.themeApplied !== S.meta.theme) { S.themeApplied = S.meta.theme;   // project default theme: applied once per new value, then the toggle is yours
+        if (pref("ptheme-default") !== S.meta.theme) { pref("ptheme-default", S.meta.theme); const tb = document.querySelector(`[data-ptheme="${S.meta.theme}"]`); if (tb) tb.click(); } }
+      $("intro").textContent = S.meta.intro || ""; $("intro").hidden = !S.meta.intro; if (!s.metadata.fromCache) loaded(); render();
+    }, fail);
+    let t = null; const soon = () => { clearTimeout(t); t = setTimeout(render, 60); };
+    const sub = (name, key) => db.collection(name).onSnapshot((snap) => {
+      const fresh = new Map(snap.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+      if (key === "picks") S.picks.forEach((v, k) => { if (localNote(k)) fresh.set(k, { ...(fresh.get(k) || v), note: v.note }); });   // a draft not yet saved survives other clients' writes
+      S[key] = fresh; if (!snap.metadata.fromCache) loaded(); soon();
+    }, fail);
+    sub("items", "items"); sub("rounds", "rounds"); sub("variants", "vars"); sub("picks", "picks"); sub("notes", "notes"); sub("parts", "parts"); sub("sends", "sends");
+  }
+  boot();
+})();
+</script>

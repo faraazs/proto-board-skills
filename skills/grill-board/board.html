@@ -1,0 +1,516 @@
+<title>{{TITLE}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column of threads. Each thread opens with its current decision,
+   then the questions waiting on you, then a folded history. Slots are fixed so late data never shifts the page. */
+:root {
+  --bg: #eef1f6;
+  --tone-a: #ffffff;
+  --tone-b: #f4f6fa;
+  --fg: #172030;
+  --muted: #5a6577;
+  --accent: #2a49c4;
+  --accent-soft: #e2e8fb;
+  --rec: #8a4b00;
+  --rec-soft: #fbefd9;
+  --ok: #1d7448;
+  --ok-soft: #e1f2e8;
+  --field: #f3f6fc;
+  --field-filled: #ffffff;
+  --line: #c9d1dd;
+  --line-strong: #8f9cb0;
+  --brick: #9c4630;
+  --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --h: 44px;
+  --r: 10px;
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e131a; --tone-a: #161d27; --tone-b: #1c2431; --fg: #e5eaf2; --muted: #95a1b3;
+    --accent: #93a8ff; --accent-soft: #1f2947; --rec: #f1b763; --rec-soft: #2f2617; --ok: #63cf96; --ok-soft: #173326;
+    --field: #121924; --field-filled: #1d2635; --line: #2e394a; --line-strong: #56637a; --brick: #e08a70;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e131a; --tone-a: #161d27; --tone-b: #1c2431; --fg: #e5eaf2; --muted: #95a1b3;
+  --accent: #93a8ff; --accent-soft: #1f2947; --rec: #f1b763; --rec-soft: #2f2617; --ok: #63cf96; --ok-soft: #173326;
+  --field: #121924; --field-filled: #1d2635; --line: #2e394a; --line-strong: #56637a; --brick: #e08a70;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+.wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 20px; }
+h1 { font: 700 clamp(26px, 5vw, 34px)/1.1 var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+.intro { color: var(--muted); margin: 0; max-width: 65ch; }
+.top { display: grid; gap: 12px; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
+  background: var(--tone-a); font: 500 12px/1 var(--font-mono); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.chip b { color: var(--fg); font-weight: 500; }
+.chip.wait { background: var(--rec-soft); color: var(--rec); }
+.chip.done { background: var(--ok-soft); color: var(--ok); }
+.tabs { display: inline-flex; background: var(--tone-a); border-radius: 999px; padding: 4px; gap: 2px; justify-self: start; max-width: 100%; overflow-x: auto; }
+.tab { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted);
+  font: 500 14px var(--font-body); cursor: pointer; white-space: nowrap; transition: background .2s var(--ease), color .2s var(--ease); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--tone-a); }
+.tab .n { font-family: var(--font-mono); font-size: 12px; opacity: .8; margin-left: 4px; }
+.notice { background: var(--rec-soft); color: var(--fg); border-radius: var(--r); padding: 12px 14px; margin: 0; }
+#threads { display: grid; gap: 16px; }
+.thread { background: var(--tone-a); border-radius: 14px; padding: 18px clamp(14px, 3.5vw, 22px); display: grid; gap: 14px; min-width: 0; }
+.t-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.t-title { font: 600 20px/1.25 var(--font-display); margin: 0; text-wrap: balance; flex: 1 1 260px; min-width: 0; }
+.t-decision { background: var(--accent-soft); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 2px; }
+.t-decision.none { background: var(--tone-b); }
+.t-decision p { margin: 0; }
+.tag { font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.t-decision.none .tag { color: var(--muted); }
+.t-open { display: grid; gap: 10px; }
+.t-open:empty { display: none; }
+.q { background: var(--tone-b); border-radius: 12px; padding: 16px clamp(12px, 3vw, 18px); display: grid; gap: 12px; min-width: 0; }
+.q-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.q-id { display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1 1 300px; }
+.q-n { font: 500 13px var(--font-mono); color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 3px 7px; flex: none; }
+.q-title { font: 600 17px/1.3 var(--font-display); margin: 0; text-wrap: balance; min-width: 0; }
+.q-state { font: 500 12px var(--font-mono); color: var(--muted); min-width: 9.5em; text-align: right; margin-left: auto; }
+.q-state.ok { color: var(--ok); }
+.q-state.app { color: var(--accent); }
+.q-state.err { color: var(--brick); }
+.q-body { min-width: 0; }
+.q-body p { margin: 0 0 8px; max-width: 68ch; }
+.q-body p:last-child { margin-bottom: 0; }
+.q-body ul { margin: 0 0 8px; padding-left: 20px; max-width: 66ch; }
+.q-body code, .h-item code { font: 13px var(--font-mono); background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+.q-rec { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; background: var(--rec-soft); border-radius: var(--r); padding: 10px 12px; }
+.q-rec .tag { grid-column: 1 / -1; color: var(--rec); }
+.q-rec p { margin: 0; min-width: 0; }
+.btn { height: var(--h); padding: 0 16px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--tone-a);
+  color: var(--fg); font: 500 14px var(--font-body); cursor: pointer; white-space: nowrap; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.btn:hover { border-color: var(--accent); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: var(--tone-a); }
+.btn:disabled { opacity: .5; cursor: default; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opts { display: grid; gap: 8px; }
+.opt { min-height: var(--h); display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; text-align: left;
+  padding: 11px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--field); color: var(--fg);
+  font: 15px/1.4 var(--font-body); cursor: pointer; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.opt:hover { border-color: var(--line-strong); }
+.opt .mark { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.opt.multi .mark { border-radius: 5px; }
+.opt[aria-checked="true"] { background: var(--field-filled); border-color: var(--accent); }
+.opt[aria-checked="true"] .mark { background: var(--accent); border-color: var(--accent); }
+.opt[aria-checked="true"] .mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone-a); }
+.opt.multi[aria-checked="true"] .mark::after { width: 8px; height: 4px; border-radius: 0; background: none; border: solid var(--tone-a); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.opt-text { display: grid; gap: 2px; min-width: 0; }
+.opt-label { font-weight: 500; }
+.opt-hint { color: var(--muted); font-size: 13.5px; }
+.badge { font: 600 10.5px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--rec); margin-left: 6px; white-space: nowrap; }
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rank li { min-height: var(--h); display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center;
+  padding: 4px 6px 4px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--field); }
+.rank.set li { background: var(--field-filled); }
+.rank .pos { font: 500 13px var(--font-mono); color: var(--accent); }
+.rank .mv { display: flex; gap: 4px; }
+.rank .mv button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--tone-a); color: var(--fg); cursor: pointer; font-size: 15px; }
+.rank .mv button:disabled { opacity: .35; cursor: default; }
+.scale { display: grid; gap: 6px; }
+.scale-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.scale-row .btn { padding: 0; font-family: var(--font-mono); }
+.scale-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; gap: 12px; }
+.field { position: relative; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--field); min-width: 0; transition: background .2s var(--ease), border-color .2s var(--ease); }
+.field legend { margin-left: 10px; padding: 0 6px; font: 500 12px var(--font-mono); color: var(--muted); }
+.field textarea { display: block; width: 100%; border: 0; background: transparent; color: var(--fg); font: 15px/1.5 var(--font-body);
+  padding: 2px 34px 10px 12px; resize: vertical; min-height: 44px; border-radius: 0 0 var(--r) var(--r); }
+.field textarea:focus-visible { outline: none; }
+.field:focus-within { border-color: var(--accent); }
+.field.filled { background: var(--field-filled); }
+.field .check { position: absolute; right: 12px; top: 10px; color: var(--ok); font-size: 14px; opacity: 0; transition: opacity .2s var(--ease); }
+.field.filled .check { opacity: 1; }
+.t-history { border-radius: var(--r); }
+.t-history summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--muted); font: 500 13px var(--font-mono); }
+.t-history summary::-webkit-details-marker { display: none; }
+.t-history summary::before { content: "▸"; transition: transform .2s var(--ease); }
+.t-history[open] summary::before { transform: rotate(90deg); }
+.h-items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.h-item { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; border-radius: var(--r); background: var(--tone-b); min-width: 0; }
+.h-item p { margin: 0; min-width: 0; }
+.h-item .h-title { font-weight: 600; }
+.h-item .h-sub { color: var(--muted); font-size: 14px; }
+.h-item .h-meta { color: var(--muted); font: 500 11.5px var(--font-mono); }
+.h-who { font: 600 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding-top: 2px; }
+.h-item.note-claude { background: var(--accent-soft); }
+.h-item.note-claude .h-who { color: var(--accent); }
+.h-item.note-you { background: var(--rec-soft); }
+.h-item.note-you .h-who { color: var(--rec); }
+.h-body { display: grid; gap: 4px; min-width: 0; }
+.t-compose { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.t-compose .status { grid-column: 1 / -1; color: var(--muted); font-size: 13px; min-height: 1.2em; }
+.empty { background: var(--tone-a); border-radius: 14px; padding: 28px clamp(16px, 4vw, 26px); color: var(--muted); }
+.empty h2 { font: 600 18px var(--font-display); color: var(--fg); margin: 0 0 6px; }
+.empty p { margin: 0; max-width: 60ch; }
+@media (max-width: 520px) {
+  .q-rec { grid-template-columns: 1fr; }
+  .q-rec .btn { justify-self: start; }
+  .q-state { text-align: left; margin-left: 0; min-width: 0; }
+  .t-compose { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1 id="title">Grill board</h1>
+    <p class="intro" id="intro" hidden></p>
+    <div class="meta-row">
+      <span class="chip wait">Threads waiting on you: <b id="waitN">0</b></span>
+      <span class="chip done">Decided: <b id="doneN">0</b></span>
+      <span class="chip"><b id="answeredN">0</b> of <b id="openN">0</b> open questions answered</span>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Which threads to show">
+      <button class="tab" role="tab" id="tab-open" aria-selected="true" data-view="open" type="button">Waiting on you<span class="n" id="cnt-open">0</span></button>
+      <button class="tab" role="tab" id="tab-decided" aria-selected="false" data-view="decided" type="button">Decided<span class="n" id="cnt-decided">0</span></button>
+      <button class="tab" role="tab" id="tab-all" aria-selected="false" data-view="all" type="button">All<span class="n" id="cnt-all">0</span></button>
+    </div>
+    <p class="notice" id="notice" hidden></p>
+  </header>
+  <main id="threads" aria-live="off">
+    <div class="empty" id="empty">
+      <h2>No questions yet</h2>
+      <p>Claude groups questions into threads by topic. Answer them here or in the Claude app, and use a thread's box to ask a follow-up.</p>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const S = { meta: {}, qs: new Map(), ans: new Map(), threads: new Map(), notes: new Map(), view: "open", readOnly: false };
+  const local = new Map(), timers = new Map(), saving = new Set();
+  const cards = new Map();     // question id -> card
+  const tEls = new Map();      // thread id -> section
+  let db = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  function md(s) {
+    return String(s || "").trim().split(/\n{2,}/).map((block) => {
+      const lines = block.split("\n");
+      if (lines.every((l) => /^\s*[-*] /.test(l))) return "<ul>" + lines.map((l) => "<li>" + inline(esc(l.replace(/^\s*[-*] /, ""))) + "</li>").join("") + "</ul>";
+      return "<p>" + inline(esc(block)).replace(/\n/g, "<br>") + "</p>";
+    }).join("");
+  }
+  const answerOf = (id) => local.get(id) || S.ans.get(id) || null;
+  const isAnswered = (a) => !!(a && (a.accepted || a.choice || (a.choices && a.choices.length) || (a.ranking && a.ranking.length) || a.scale != null || (a.text && a.text.trim())));
+  const qOrder = (a, b) => (a.round || 0) - (b.round || 0) || (a.order || 0) - (b.order || 0);
+
+  // ---------- saving ----------
+  function draft(id, patch) {
+    if (S.readOnly) return;
+    const cur = { ...(answerOf(id) || {}) };
+    Object.assign(cur, patch, { source: "page" });
+    local.set(id, cur);
+    update(id);
+    clearTimeout(timers.get(id));
+    setState(id, "Saving…", "");
+    timers.set(id, setTimeout(() => save(id), 600));
+  }
+  async function save(id) {
+    if (saving.has(id)) { timers.set(id, setTimeout(() => save(id), 400)); return; }
+    const a = local.get(id); if (!a) return;
+    saving.add(id);
+    try {
+      const { id: _drop, ...body } = a; await db.doc("answers/" + id).set({ ...body, updatedAt: new Date().toISOString() });
+      if (local.get(id) === a) local.delete(id);
+      timers.delete(id);
+      update(id);
+    } catch (e) {
+      if (e && (e.code === "invalid_argument" || e.code === "not_granted")) { S.readOnly = true; note("You can read this board but not answer on it. Answer in the Claude app instead."); }
+      else setState(id, "Not saved. Try again.", "err");
+    } finally { saving.delete(id); }
+  }
+
+  // ---------- question cards ----------
+  function build(q) {
+    const el = document.createElement("article");
+    el.className = "q"; el.id = "q-" + q.id;
+    el.innerHTML = `
+      <header class="q-head"><span class="q-id"><span class="q-n"></span><h3 class="q-title"></h3></span><span class="q-state" aria-live="polite"></span></header>
+      <div class="q-body"></div>
+      <div class="q-rec"><span class="tag">Recommended</span><p class="rec-text"></p><button type="button" class="btn accept">Accept</button></div>
+      <div class="q-answer"></div>
+      <fieldset class="field note"><legend>Note</legend><textarea id="note-${esc(q.id)}" rows="2" placeholder="Context, caveats, or a different answer"></textarea><span class="check" aria-hidden="true">✓</span></fieldset>`;
+    const p = {
+      n: el.querySelector(".q-n"), title: el.querySelector(".q-title"), state: el.querySelector(".q-state"), body: el.querySelector(".q-body"),
+      rec: el.querySelector(".q-rec"), recText: el.querySelector(".rec-text"), accept: el.querySelector(".accept"),
+      answer: el.querySelector(".q-answer"), noteField: el.querySelector(".note"), note: el.querySelector(".note textarea"),
+    };
+    p.note.addEventListener("input", () => { p.noteField.classList.toggle("filled", !!p.note.value.trim()); draft(q.id, { note: p.note.value }); });
+    p.accept.addEventListener("click", () => accept(q.id));
+    const c = { el, parts: p, sig: "" };
+    cards.set(q.id, c);
+    return c;
+  }
+
+  function buildAnswer(c, q) {
+    const box = c.parts.answer; box.innerHTML = ""; c.sig = JSON.stringify([q.kind, q.options, q.scale]);
+    const opts = q.options || [];
+    if (q.kind === "single" || q.kind === "multi") {
+      const g = document.createElement("div");
+      g.className = "opts"; g.setAttribute("role", q.kind === "single" ? "radiogroup" : "group"); g.setAttribute("aria-label", q.title || "Options");
+      opts.forEach((o) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "opt" + (q.kind === "multi" ? " multi" : ""); b.dataset.id = o.id;
+        b.setAttribute("role", q.kind === "single" ? "radio" : "checkbox");
+        b.innerHTML = `<span class="mark" aria-hidden="true"></span><span class="opt-text"><span class="opt-label">${esc(o.label)}${o.rec ? '<span class="badge">Recommended</span>' : ""}</span>${o.hint ? `<span class="opt-hint">${esc(o.hint)}</span>` : ""}</span>`;
+        b.addEventListener("click", () => {
+          const a = answerOf(q.id) || {};
+          if (q.kind === "single") draft(q.id, { choice: a.choice === o.id ? null : o.id, accepted: false });
+          else { const s = new Set(a.choices || []); s.has(o.id) ? s.delete(o.id) : s.add(o.id); draft(q.id, { choices: [...s], accepted: false }); }
+        });
+        g.appendChild(b);
+      });
+      box.appendChild(g);
+    } else if (q.kind === "rank") {
+      const ol = document.createElement("ol"); ol.className = "rank"; ol.setAttribute("aria-label", "Your ranking, most important first");
+      box.appendChild(ol);
+    } else if (q.kind === "scale") {
+      const s = q.scale || {}; const min = s.min ?? 1, max = s.max ?? 5;
+      const w = document.createElement("div"); w.className = "scale";
+      const row = document.createElement("div"); row.className = "scale-row"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", q.title || "Scale");
+      for (let v = min; v <= max; v++) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = v; b.dataset.v = v; b.setAttribute("role", "radio");
+        b.addEventListener("click", () => { const a = answerOf(q.id) || {}; draft(q.id, { scale: a.scale === v ? null : v, accepted: false }); });
+        row.appendChild(b);
+      }
+      w.appendChild(row);
+      if (s.minLabel || s.maxLabel) { const e = document.createElement("div"); e.className = "scale-ends"; e.innerHTML = `<span>${esc(s.minLabel || "")}</span><span>${esc(s.maxLabel || "")}</span>`; w.appendChild(e); }
+      box.appendChild(w);
+    } else {
+      const f = document.createElement("fieldset"); f.className = "field";
+      f.innerHTML = `<legend>Your answer</legend><textarea id="text-${esc(q.id)}" rows="3" placeholder="Write it the way you'd say it"></textarea><span class="check" aria-hidden="true">✓</span>`;
+      const ta = f.querySelector("textarea");
+      ta.addEventListener("input", () => { f.classList.toggle("filled", !!ta.value.trim()); draft(q.id, { text: ta.value, accepted: false }); });
+      box.appendChild(f);
+    }
+  }
+
+  function rankOrder(q, a) {
+    const ids = (q.options || []).map((o) => o.id);
+    if (a && a.ranking && a.ranking.length) return [...a.ranking.filter((x) => ids.includes(x)), ...ids.filter((x) => !a.ranking.includes(x))];
+    return ids;
+  }
+  function move(q, idx, dir) {
+    const order = rankOrder(q, answerOf(q.id)); const j = idx + dir;
+    if (j < 0 || j >= order.length) return;
+    [order[idx], order[j]] = [order[j], order[idx]];
+    draft(q.id, { ranking: order, accepted: false });
+  }
+  function accept(id) {
+    const q = S.qs.get(id); if (!q) return;
+    const recs = (q.options || []).filter((o) => o.rec).map((o) => o.id);
+    const patch = { accepted: true };
+    if (q.kind === "single" && recs[0]) patch.choice = recs[0];
+    if (q.kind === "multi" && recs.length) patch.choices = recs;
+    if (q.kind === "scale" && q.recValue != null) patch.scale = q.recValue;
+    if (q.kind === "rank") patch.ranking = (q.recRanking && q.recRanking.length) ? q.recRanking : (q.options || []).map((o) => o.id);
+    draft(id, patch);
+  }
+  function setState(id, text, cls) { const c = cards.get(id); if (!c) return; c.parts.state.textContent = text; c.parts.state.className = "q-state" + (cls ? " " + cls : ""); }
+
+  function update(id) {
+    const q = S.qs.get(id); const c = cards.get(id); if (!q || !c) return;
+    const p = c.parts; const a = answerOf(id);
+    p.n.textContent = q.n || id;
+    p.n.title = q.round ? "Asked in round " + q.round : "";
+    p.title.textContent = q.title || "";
+    if (p.body.dataset.src !== (q.body || "")) { p.body.innerHTML = md(q.body); p.body.dataset.src = q.body || ""; }
+    p.rec.hidden = !q.rec;
+    p.recText.innerHTML = q.rec ? inline(esc(q.rec)) : "";
+    p.accept.textContent = a && a.accepted ? "Accepted" : "Accept";
+    p.accept.classList.toggle("on", !!(a && a.accepted));
+    p.accept.setAttribute("aria-pressed", a && a.accepted ? "true" : "false");
+    p.accept.disabled = S.readOnly;
+    const sig = JSON.stringify([q.kind, q.options, q.scale]);
+    if (c.sig !== sig) buildAnswer(c, q);
+    const box = p.answer;
+    if (q.kind === "single" || q.kind === "multi") {
+      box.querySelectorAll(".opt").forEach((b) => {
+        const on = q.kind === "single" ? a?.choice === b.dataset.id : (a?.choices || []).includes(b.dataset.id);
+        b.setAttribute("aria-checked", on ? "true" : "false"); b.disabled = S.readOnly;
+      });
+    } else if (q.kind === "rank") {
+      const ol = box.querySelector(".rank"); const order = rankOrder(q, a); const byId = new Map((q.options || []).map((o) => [o.id, o]));
+      ol.classList.toggle("set", !!(a && a.ranking && a.ranking.length));
+      ol.innerHTML = "";
+      order.forEach((oid, i) => {
+        const o = byId.get(oid); if (!o) return;
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="pos">${i + 1}</span><span class="opt-text"><span class="opt-label">${esc(o.label)}</span>${o.hint ? `<span class="opt-hint">${esc(o.hint)}</span>` : ""}</span><span class="mv"><button type="button" aria-label="Move ${esc(o.label)} up">↑</button><button type="button" aria-label="Move ${esc(o.label)} down">↓</button></span>`;
+        const [up, dn] = li.querySelectorAll(".mv button");
+        up.disabled = S.readOnly || i === 0; dn.disabled = S.readOnly || i === order.length - 1;
+        up.addEventListener("click", () => move(q, i, -1)); dn.addEventListener("click", () => move(q, i, 1));
+        ol.appendChild(li);
+      });
+    } else if (q.kind === "scale") {
+      box.querySelectorAll(".scale-row .btn").forEach((b) => { const on = a?.scale === Number(b.dataset.v); b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); b.disabled = S.readOnly; });
+    } else {
+      const ta = box.querySelector("textarea"); const f = box.querySelector(".field");
+      if (document.activeElement !== ta) ta.value = a?.text || "";
+      f.classList.toggle("filled", !!(ta.value || "").trim()); ta.disabled = S.readOnly;
+    }
+    if (document.activeElement !== p.note) p.note.value = a?.note || "";
+    p.noteField.classList.toggle("filled", !!p.note.value.trim()); p.note.disabled = S.readOnly;
+    if (!timers.has(id)) {
+      if (isAnswered(a)) setState(id, a.source === "app" ? "Answered in the app" : "Saved", a.source === "app" ? "app" : "ok");
+      else setState(id, "Open", "");
+    }
+  }
+
+  // ---------- threads ----------
+  function buildThread(t) {
+    const el = document.createElement("section");
+    el.className = "thread"; el.id = "t-" + t.id;
+    el.innerHTML = `
+      <header class="t-head"><h2 class="t-title"></h2><span class="chip t-state"></span></header>
+      <div class="t-decision"><span class="tag">Current decision</span><p></p></div>
+      <div class="t-open"></div>
+      <details class="t-history"><summary>History <span class="h-n"></span></summary><ol class="h-items"></ol></details>
+      <form class="t-compose">
+        <fieldset class="field"><legend>Ask a follow-up or add context</legend><textarea id="compose-${esc(t.id)}" rows="2" placeholder="Claude answers it here in a line or two"></textarea><span class="check" aria-hidden="true">✓</span></fieldset>
+        <button class="btn" type="submit">Send</button>
+        <span class="status" aria-live="polite"></span>
+      </form>`;
+    const form = el.querySelector(".t-compose"); const ta = form.querySelector("textarea"); const fld = form.querySelector(".field"); const status = form.querySelector(".status");
+    ta.addEventListener("input", () => fld.classList.toggle("filled", !!ta.value.trim()));
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const text = ta.value.trim(); if (!text || S.readOnly || !db) return;
+      const btn = form.querySelector("button"); btn.disabled = true;
+      try {
+        await db.collection("notes").add({ thread: t.id, author: "you", text, at: new Date().toISOString() });
+        ta.value = ""; fld.classList.remove("filled"); status.textContent = "Sent. Claude replies in this thread.";
+      } catch (e) { status.textContent = "Not sent. Try again."; }
+      finally { btn.disabled = false; }
+    });
+    tEls.set(t.id, el);
+    return el;
+  }
+
+  function historyHTML(t) {
+    const settled = t.qs.filter((q) => q.status === "settled");
+    const after = new Map(); const loose = [];
+    t.notes.forEach((n) => { if (n.after && t.qs.some((q) => q.id === n.after)) { (after.get(n.after) || after.set(n.after, []).get(n.after)).push(n); } else loose.push(n); });
+    const noteLi = (n) => `<li class="h-item note-${n.author === "claude" ? "claude" : "you"}"><span class="h-who">${n.author === "claude" ? "Claude" : "You"}</span><div class="h-body"><p>${inline(esc(n.text || ""))}</p>${n.link ? `<p class="h-meta">See ${esc(n.link)}</p>` : ""}</div></li>`;
+    const parts = [];
+    t.qs.forEach((q) => {
+      if (q.status === "settled") {
+        const a = S.ans.get(q.id);
+        const said = a && (a.text || a.note) ? `<p class="h-sub">You: ${esc(a.text || a.note)}</p>` : "";
+        parts.push(`<li class="h-item"><span class="q-n">${esc(q.n || q.id)}</span><div class="h-body"><p class="h-title">${esc(q.title || "")}</p><p>${inline(esc(q.settled || ""))}</p>${said}<p class="h-meta">Round ${esc(q.round || 1)}</p></div></li>`);
+      }
+      (after.get(q.id) || []).forEach((n) => parts.push(noteLi(n)));
+    });
+    loose.sort((x, y) => String(x.at || "").localeCompare(String(y.at || ""))).forEach((n) => parts.push(noteLi(n)));
+    return { html: parts.join(""), count: settled.length + t.notes.length };
+  }
+
+  function threadList() {
+    const th = new Map();
+    [...S.threads.values()].forEach((t) => th.set(t.id, { ...t, qs: [], notes: [] }));
+    [...S.qs.values()].sort(qOrder).forEach((q) => {
+      const tid = q.thread || "round-" + (q.round || 1);
+      if (!th.has(tid)) th.set(tid, { id: tid, title: q.thread ? q.thread : "Round " + (q.round || 1), order: 1000 + (q.round || 1), qs: [], notes: [] });
+      th.get(tid).qs.push(q);
+    });
+    [...S.notes.values()].forEach((n) => { if (th.has(n.thread)) th.get(n.thread).notes.push(n); });
+    return [...th.values()].filter((t) => t.qs.length || t.notes.length).sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.title).localeCompare(String(b.title)));
+  }
+
+  function render() {
+    const list = threadList();
+    const isWaiting = (t) => t.qs.some((q) => q.status !== "settled");
+    const waiting = list.filter(isWaiting), decided = list.filter((t) => !isWaiting(t));
+    const openQs = list.flatMap((t) => t.qs.filter((q) => q.status !== "settled"));
+    $("waitN").textContent = waiting.length; $("doneN").textContent = decided.length;
+    $("openN").textContent = openQs.length; $("answeredN").textContent = openQs.filter((q) => isAnswered(answerOf(q.id))).length;
+    $("cnt-open").textContent = waiting.length; $("cnt-decided").textContent = decided.length; $("cnt-all").textContent = list.length;
+    const shown = S.view === "open" ? waiting : S.view === "decided" ? decided : list;
+    const main = $("threads"); const empty = $("empty");
+    empty.hidden = shown.length > 0;
+    if (!shown.length) {
+      empty.querySelector("h2").textContent = !list.length ? "No questions yet" : S.view === "open" ? "Nothing is waiting on you" : "Nothing decided yet";
+      empty.querySelector("p").textContent = !list.length ? "Claude groups questions into threads by topic. Answer them here or in the Claude app, and use a thread's box to ask a follow-up." : S.view === "open" ? "Every thread has a decision. Switch to All to look back over them." : "Threads land here once every question in them is decided.";
+    }
+    const want = shown.map((t) => {
+      const el = tEls.get(t.id) || buildThread(t);
+      el.querySelector(".t-title").textContent = t.title || t.id;
+      const open = t.qs.filter((q) => q.status !== "settled");
+      const st = el.querySelector(".t-state");
+      st.textContent = open.length ? `Waiting on you · ${open.length}` : "Decided";
+      st.className = "chip t-state " + (open.length ? "wait" : "done");
+      const dec = el.querySelector(".t-decision");
+      dec.classList.toggle("none", !t.decision);
+      dec.querySelector(".tag").textContent = t.decision ? "Current decision" : "No decision yet";
+      dec.querySelector("p").innerHTML = t.decision ? inline(esc(t.decision)) : "Answer the questions below to settle this thread.";
+      const box = el.querySelector(".t-open");
+      const els = open.map((q) => { const c = cards.get(q.id) || build(q); update(q.id); return c.el; });
+      const same = box.children.length === els.length && els.every((e, i) => box.children[i] === e);
+      if (!same) els.forEach((e) => box.appendChild(e));
+      [...box.children].forEach((ch) => { if (!els.includes(ch)) ch.remove(); });
+      const h = historyHTML(t); const det = el.querySelector(".t-history");
+      det.hidden = h.count === 0;
+      det.querySelector(".h-n").textContent = "· " + h.count;
+      const items = det.querySelector(".h-items");
+      if (items.dataset.src !== h.html) { items.innerHTML = h.html; items.dataset.src = h.html; }
+      el.querySelector(".t-compose textarea").disabled = S.readOnly;
+      return el;
+    });
+    [...main.querySelectorAll(".thread")].forEach((s) => { if (!want.includes(s)) s.remove(); });
+    want.forEach((s, i) => { if (main.querySelectorAll(".thread")[i] !== s) main.appendChild(s); });
+  }
+
+  function note(text) { const n = $("notice"); n.textContent = text; n.hidden = !text; }
+
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+    S.view = t.dataset.view;
+    document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", x === t ? "true" : "false"));
+    try { localStorage.setItem("grill-view", S.view); } catch (e) {}
+    render();
+  }));
+  try { const v = localStorage.getItem("grill-view"); if (v) { const t = document.querySelector(`.tab[data-view="${v}"]`); if (t) t.click(); } } catch (e) {}
+
+  async function boot() {
+    const slow = setTimeout(() => note("The board can't reach its saved questions yet. It will fill in once the connection comes back."), 10000);
+    const use = window.claude && window.claude.use;
+    db = use ? await window.claude.use("db") : null;
+    if (!db) { clearTimeout(slow); note("Open this board in Claude to see and answer the questions."); S.readOnly = true; return; }
+    const loaded = () => { clearTimeout(slow); if ($("notice").textContent.startsWith("The board can't")) note(""); };
+    const fail = (e) => { clearTimeout(slow); note(e && e.code === "revoked" ? "This board is no longer available to you." : "The board lost its connection. Reload the page to reconnect."); };
+    db.doc("meta/board").onSnapshot((s) => {
+      S.meta = s.exists ? s.data() : {};
+      if (S.meta.title) $("title").textContent = S.meta.title;
+      const intro = $("intro"); intro.textContent = S.meta.intro || ""; intro.hidden = !S.meta.intro;
+      if (!s.metadata.fromCache) loaded();
+      render();
+    }, fail);
+    const sub = (name, target, ready) => db.collection(name).onSnapshot((snap) => {
+      S[target] = new Map(snap.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+      if (ready && !snap.metadata.fromCache) loaded();
+      render();
+    }, fail);
+    sub("questions", "qs", true); sub("answers", "ans"); sub("threads", "threads"); sub("notes", "notes");
+  }
+  boot();
+})();
+</script>
